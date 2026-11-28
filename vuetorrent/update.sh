@@ -19,7 +19,7 @@ vue_prefix='    image: &vue_image ghcr.io/vuetorrent/vuetorrent-backend:'
 ui_prefix='      - RELEASE_TYPE='
 read_pin() {
     local line
-    line=$(rg --no-filename --no-line-number -F "$1" lzc-manifest.yml) || return 1
+    line=$(grep -F -- "$1" lzc-manifest.yml) || return 1
     printf '%s\n' "${line#"$1"}"
 }
 old_qbit=$(read_pin "$qbit_prefix")
