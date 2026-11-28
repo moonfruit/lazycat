@@ -1,3 +1,5 @@
+ext_config:
+  enable_document_access: true
 application:
   subdomain: caddy
   background_task: true

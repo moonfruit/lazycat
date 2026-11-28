@@ -1,2 +1,5 @@
-# lazycat-caddy
-Caddy for Lazycat
+# Caddy
+
+打开应用可浏览和下载当前用户文稿 `Public` 目录中的文件。各用户使用自己的实例。管理员页面位于 `/admin/`。
+
+LPK 通过喵喵软件源发布，版本跟随 Docker Hub 官方 `caddy` 镜像的稳定数字标签。升级会保留实例的 `/etc/caddy/Caddyfile` 自定义配置。仍在使用随包默认配置的实例会接收新版默认文件。

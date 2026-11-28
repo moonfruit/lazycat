@@ -4,7 +4,8 @@
     "myip": {"id": 2, "package": "com.github.moonfruit.myip"},
     "haos": {"id": 3, "package": "com.github.moonfruit.haos", "architectures": ["amd64"]},
     "hivision-idphotos": {"id": 4, "package": "com.github.moonfruit.hivision-idphotos"},
-    "aria2": {"id": 5, "package": "com.github.moonfruit.ariang", "architectures": ["amd64"]}
+    "aria2": {"id": 5, "package": "com.github.moonfruit.ariang", "architectures": ["amd64"]},
+    "caddy": {"id": 6, "package": "com.github.moonfruit.caddy"}
   },
   "images": {
     "aria2": {"versionEnv": "ARIA2_VERSION"},
