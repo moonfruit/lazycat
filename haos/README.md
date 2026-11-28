@@ -1,6 +1,6 @@
 # Home Assistant OS 普通 LPK
 
-在 x86-64 懒猫上用 KVM 启动官方 HAOS OVA。HAOS 从家庭路由器获得独立的局域网 IP，可以通过 mDNS 和 SSDP 发现其他物理设备。应用入口通过管理网卡转发 HTTP 和 WebSocket。旧版 LightOS 手工部署方式见 [legacy](legacy/README.md)。
+在 x86-64 懒猫上用 KVM 启动官方 HAOS OVA。HAOS 从家庭路由器获得独立的局域网 IP，可以通过 mDNS 和 SSDP 发现其他物理设备。应用入口通过管理网卡转发 HTTP 和 WebSocket。
 
 ## 构建和安装
 
@@ -73,9 +73,9 @@ Home Assistant 在虚拟机内监听 TCP 80。HAOS 启动时会加载 nftables �
 
 应用域名的路径为 `app（懒猫 HTTPS 反代）→ qemu 的桥接 IPv4:8123 → haos 管理网卡:80`。QEMU 直接监听 8123，通过内置的 `hostfwd` 把连接交给 haos。haos 看到的 TCP 对端是 app 的桥接地址。
 
-每次启动时，qemu 从自己的桥接接口读取实际分配的应用网段。例如，`172.28.11.130/26` 对应 `172.28.11.128/26`。当前版本要求桥接前缀长度为 26，发现其他长度时会记录实际地址并停止启动。haos 在首次启动内部 Docker 前启用 `use_x_forwarded_for`，将这个网络地址写入 `trusted_proxies`。同一网段内即使 app 换了地址也可以继续访问。同一次安装后来分到另一个 `/26` 时，脚本只替换 Core 配置中仍保留的那一项。网桥网关和同一网段内的其他容器同样可以提供转发头，访问 HA 仍需通过 HA 自身认证。[HA HTTP 配置](https://www.home-assistant.io/integrations/http/#reverse-proxies) · [两次分配不同网段的实测](legacy/lpk-network-test.md#2026-11-26--qemu-直接转发与应用网段信任)
+每次启动时，qemu 从自己的桥接接口读取实际分配的应用网段。例如，`172.28.11.130/26` 对应 `172.28.11.128/26`。当前版本要求桥接前缀长度为 26，发现其他长度时会记录实际地址并停止启动。haos 在首次启动内部 Docker 前启用 `use_x_forwarded_for`，将这个网络地址写入 `trusted_proxies`。同一网段内即使 app 换了地址也可以继续访问。同一次安装后来分到另一个 `/26` 时，脚本只替换 Core 配置中仍保留的那一项。网桥网关和同一网段内的其他容器同样可以提供转发头，访问 HA 仍需通过 HA 自身认证。[HA HTTP 配置](https://www.home-assistant.io/integrations/http/#reverse-proxies)
 
-LAN 网卡与管理网卡各有一个持久 MAC 和固定 PCI 插槽。可从应用日志取得 LAN MAC，按需在家庭路由器上设置 DHCP 地址保留。在当前拓扑，宿主和与宿主共享网络的 Tailscale 子网路由器直接访问 HAOS 的 LAN 地址会遇到 macvlan 隔离；上表的管理入口可用于这两个方向。[本机网络实测](legacy/lpk-network-test.md)
+LAN 网卡与管理网卡各有一个持久 MAC 和固定 PCI 插槽。可从应用日志取得 LAN MAC，按需在家庭路由器上设置 DHCP 地址保留。在当前拓扑，宿主和与宿主共享网络的 Tailscale 子网路由器直接访问 HAOS 的 LAN 地址会遇到 macvlan 隔离；上表的管理入口可用于这两个方向。
 
 `lzc-build.yml` 的 `haoslan` 使用有线物理口作为 macvlan 的 `parent`。Docker 从 `192.0.2.0/29` 为容器端点分配地址。启动器在打开 VDE 前清空该接口的地址并设为访客的 LAN MAC，Docker IPAM 继续保留分配记录。大写 `IFNAME` 由 Docker 替换为实际容器接口名，关闭容器端点的 IPv6 自动寻址。访客的 LAN 网卡自行向真实路由器申请地址。[Docker 端点设置](https://docs.docker.com/reference/cli/docker/network/connect/#set-sysctls-for-a-containers-interface---driver-opt)
 
