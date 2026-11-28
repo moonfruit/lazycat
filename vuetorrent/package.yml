@@ -1,7 +1,21 @@
 package: com.github.moonfruit.vuetorrent
-version: 2.7.2
+version: 5.3.1.1
 name: VueTorrent
 description: The sleekest looking WEBUI for qBittorrent made with Vuejs!
 author: MoonFruit
 license: https://choosealicense.com/licenses/gpl-3.0/
 homepage: https://github.com/VueTorrent/vuetorrent-backend
+min_os_version: 1.5.0
+permissions:
+  required:
+    - net.internet
+    - net.host
+    - document.read
+    - document.write
+locales:
+  zh-CN:
+    name: VueTorrent
+    description: 每位用户独立使用 qBittorrent 下载和做种，通过 VueTorrent 管理任务。
+  en-US:
+    name: VueTorrent
+    description: Manage your own qBittorrent downloads and seeds with VueTorrent.

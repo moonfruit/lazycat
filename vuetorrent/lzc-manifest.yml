@@ -1,36 +1,43 @@
-application:
-  subdomain: vuetorrent
-  background_task: true
-  multi_instance: true
-  routes:
-    - /=http://vue/
+ext_config:
+  enable_document_access: true
 services:
   qbit:
     image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls490
+    entrypoint: /usr/bin/python3 /opt/vuetorrent/start-qbit.py
     environment:
-      - PUID=0
-      - PGID=0
       - TZ=Asia/Shanghai
-      - WEBUI_PORT=6880
-      - TORRENTING_PORT=6881
+      - {{ printf "QBIT_DOMAIN=%s" .S.AppDomain | printf "%q" }}
+      - {{ printf "QBIT_PASSWORD_B64=%s" (.U.WebUIPassword | default "" | b64enc) | printf "%q" }}
+      - {{ printf "QBIT_BT_PORT=%s" (.U.BTPort | default "") | printf "%q" }}
     network_mode: host
     binds:
-      - /lzcapp/pkg/content/vue:/custom-cont-init.d
+      - /lzcapp/pkg/content:/opt/vuetorrent:ro
       - /lzcapp/var/qbittorrent:/config
+      - /lzcapp/var/vue-network:/run/lzc-vue
       - /lzcapp/run/mnt/home:/home
   vue:
-    image: ghcr.io/vuetorrent/vuetorrent-backend:2.7.4
+    image: &vue_image ghcr.io/vuetorrent/vuetorrent-backend:2.7.4
+    entrypoint: /usr/local/bin/node /opt/vuetorrent/start-vue.mjs
+    network_mode: host
     depends_on:
       - qbit
     environment:
       - TZ=Asia/Shanghai
-      - PORT=80
-      - QBIT_BASE=http://host.lzcapp:6880
-      - RELEASE_TYPE=stable
+      - SKIP_X_FORWARD_HEADERS=true
+      - RELEASE_TYPE=v2.37.0
       - UPDATE_VT_CRON=0 * * * *
-      {{- if .U.GithubToken }}
-      - GITHUB_AUTH={{ .U.GithubAuth }}
+      {{- with .U.GithubAuth }}
+      - {{ printf "GITHUB_AUTH=%s" . | printf "%q" }}
       {{- end }}
     binds:
+      - /lzcapp/pkg/content:/opt/vuetorrent:ro
+      - /lzcapp/var/vue-network:/run/lzc-vue
       - /lzcapp/var/config:/config
       - /lzcapp/var/vuetorrent:/vuetorrent
+application:
+  image: *vue_image
+  subdomain: vuetorrent
+  background_task: true
+  multi_instance: true
+  routes:
+    - /=exec://8090,/lzcapp/pkg/content/entry.cjs

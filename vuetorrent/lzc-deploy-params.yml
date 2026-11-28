@@ -1,15 +1,30 @@
 params:
-  - id: GithubAuth
+  - id: WebUIPassword
+    type: secret
+    name: WebUI password
+    description: Choose a password of at least 12 characters for this instance. Sign in to VueTorrent as admin.
+  - id: BTPort
     type: string
-    name: Github Token
+    name: BT listening port (TCP and UDP)
+    description: Leave blank for a persistent automatic port, or enter 1024–65535 to match your router's port forwarding rule.
+    optional: true
+  - id: GithubAuth
+    type: secret
+    name: GitHub token
     description: |
-      Create a Github PAT with your account to increase API rate limit fine-grained token with public repo access is enough.
+      Enter a GitHub personal access token without the Bearer prefix. Read-only access to public repositories is sufficient.
       https://github.com/settings/personal-access-tokens/new
     optional: true
 locales:
   zh:
+    WebUIPassword:
+      name: WebUI 管理密码
+      description: 为本实例设置至少 12 个字符的密码，在 VueTorrent 使用 admin 登录。
+    BTPort:
+      name: BT 入站端口（TCP 和 UDP）
+      description: 留空自动分配并记住端口，也可填写 1024–65535 以匹配路由器的端口转发规则。
     GithubAuth:
-      name: Github 令牌
+      name: GitHub 令牌
       description: |
-        使用你的账户创建一个 GitHub PAT（个人访问令牌）以提高 API 速率限制，仅需具有公开仓库访问权限的细粒度令牌即可。
+        可选。填写 GitHub 个人访问令牌的原值，无需 Bearer 前缀。只读访问公开仓库即可。
         https://github.com/settings/personal-access-tokens/new

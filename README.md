@@ -4,7 +4,7 @@ Lazycat Apps
 
 ## 公开发布
 
-在喵喵商店订阅 [MoonFruit 软件源](https://moonfruit.github.io/lazycat/source/v2/index.json)。公开应用有 HttpBin、MyIP、Home Assistant OS、HivisionIDPhotos、AriaNg、Caddy 和 Bambu Studio。软件源与应用的图标通过 GitHub Pages 提供，每个应用的图标取自它最新发布的 LPK。
+在喵喵商店订阅 [MoonFruit 软件源](https://moonfruit.github.io/lazycat/source/v2/index.json)。公开应用有 HttpBin、MyIP、Home Assistant OS、HivisionIDPhotos、AriaNg、Caddy、Bambu Studio 和 VueTorrent。软件源与应用的图标通过 GitHub Pages 提供，每个应用的图标取自它最新发布的 LPK。
 
 [发布清单](.github/release-targets.json) 的 `lpk` 项登记目录 ID、包 ID 和测试架构，`images` 项登记发布到 GHCR 的基础镜像。HAOS 使用 QEMU 的固定修订，需要 x86-64、KVM 和名为 `enp2s0` 的有线网口。HivisionIDPhotos 的 LPK 版本跟随 Docker Hub 上 `linzeyi/hivision_idphotos` 的稳定版本标签。
 

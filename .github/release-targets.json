@@ -6,7 +6,8 @@
     "hivision-idphotos": {"id": 4, "package": "com.github.moonfruit.hivision-idphotos"},
     "aria2": {"id": 5, "package": "com.github.moonfruit.ariang", "architectures": ["amd64"]},
     "caddy": {"id": 6, "package": "com.github.moonfruit.caddy"},
-    "bambu-studio": {"id": 7, "package": "com.github.moonfruit.bambustudio", "architectures": ["amd64"]}
+    "bambu-studio": {"id": 7, "package": "com.github.moonfruit.bambustudio", "architectures": ["amd64"]},
+    "vuetorrent": {"id": 8, "package": "com.github.moonfruit.vuetorrent"}
   },
   "images": {
     "aria2": {"versionEnv": "ARIA2_VERSION"},
