@@ -78,10 +78,10 @@ def hashes(user, cookie):
 
 
 def check():
-    # Seed a legacy profile, preserving a custom setting and its download path.
+    # Start with an existing profile whose owner chose a custom whitelist.
     legacy = ("[Meta]\nMigrationVersion=12\n"
               "[WebUI]\nAddress=*\nLocalHostAuth=false\nCSRFProtection=false\nHostHeaderValidation=false\n"
-              "AuthSubnetWhitelistEnabled=true\nAuthSubnetWhitelist=0.0.0.0/0, ::/0\nWebUI\\LocalHostAuth=false\n"
+              "AuthSubnetWhitelistEnabled=true\nAuthSubnetWhitelist=198.51.100.0/24\nWebUI\\LocalHostAuth=false\n"
               "[Preferences]\nWebUI\\Address=*\nWebUI\\LocalHostAuth=false\n"
               "WebUI\\CSRFProtection=false\nWebUI\\HostHeaderValidation=false\n"
               "WebUI\\AuthSubnetWhitelistEnabled=true\nDownloads\\SavePath=/home/Downloads/\n"
@@ -118,7 +118,10 @@ def check():
         assert status == 200
         prefs = json.loads(prefs)
         assert prefs["web_ui_address"] == "127.0.0.1" and prefs["web_ui_port"] == ports(user)["web"]
-        assert not prefs["bypass_local_auth"] and not prefs["bypass_auth_subnet_whitelist_enabled"]
+        assert not prefs["bypass_local_auth"]
+        assert prefs["bypass_auth_subnet_whitelist_enabled"] == (user == "a")
+        if user == "a":
+            assert prefs["bypass_auth_subnet_whitelist"] == "198.51.100.0/24"
         assert prefs["web_ui_csrf_protection_enabled"] and prefs["web_ui_host_header_validation_enabled"]
     assert request("b", "/api/v2/torrents/info", cookie=cookies["a"])[0] == 403
     assert request("a", "/api/v2/torrents/info", cookie=cookies["a"], identity="b")[0] == 403
@@ -155,6 +158,11 @@ for i, port in enumerate(map(int, sys.argv[1:])):
     collision = compose("run", "--no-deps", "--rm", "-T", "-e", f"QBIT_BT_PORT={a['bt']}", "q-b",
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
     assert collision.returncode != 0 and "already in use" in collision.stdout
+    # Use the same preferences API and newline format as VueTorrent's WebUI tab.
+    subnets = "192.0.2.0/24\n2001:db8:1::/64"
+    custom = {"bypass_auth_subnet_whitelist_enabled": True, "bypass_auth_subnet_whitelist": subnets}
+    status, _, _ = request("a", "/api/v2/app/setPreferences", cookie=cookies["a"], form={"json": json.dumps(custom)})
+    assert status == 200
     compose("restart", "q-a")
     for _ in range(30):
         try:
@@ -167,7 +175,13 @@ for i, port in enumerate(map(int, sys.argv[1:])):
         raise RuntimeError("Instance a did not return after restart")
     restarted = ports("a")
     assert restarted == a, (a, restarted)
-    assert hashes("a", login("a", cookies["a"])) == [infohash]
+    cookie = login("a", cookies["a"])
+    assert hashes("a", cookie) == [infohash]
+    status, _, body = request("a", "/api/v2/app/preferences", cookie=cookie)
+    prefs = json.loads(body)
+    assert status == 200 and prefs["bypass_auth_subnet_whitelist_enabled"]
+    assert set(prefs["bypass_auth_subnet_whitelist"].splitlines()) == set(subnets.splitlines())
+    assert prefs["web_ui_address"] == "127.0.0.1"
 
 
 manifests = {user: json.loads((work / f"{user}.json").read_text()) for user in ("a", "b")}
