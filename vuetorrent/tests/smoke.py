@@ -32,12 +32,11 @@ def ports(user):
     return json.loads(inside("q-" + user, "cat", "/run/lzc-vue/ports.json"))
 
 
-def request(user, path, *, cookie="", form=None, host=None, origin=None):
-    # Use the normal gateway listener inside this user's app container.
+def request(user, path, *, cookie="", form=None, host=None, origin=None, identity=None, source="client", direct=False):
     js = """
     import http from 'node:http';
-    const {path, options} = JSON.parse(process.argv[1]);
-    const req = http.request('http://127.0.0.1:8090' + path, options, res => {
+    const {path, options, port} = JSON.parse(process.argv[1]);
+    const req = http.request('http://127.0.0.1:' + port + path, options, res => {
         let body = '';
         res.on('data', chunk => { if (body.length < 16384) body += chunk; });
         res.on('end', () => console.log(JSON.stringify([res.statusCode, res.headers['set-cookie']?.[0], body.slice(0,16384)])));
@@ -47,21 +46,28 @@ def request(user, path, *, cookie="", form=None, host=None, origin=None):
     """
     domain = host or f"{user}.example.test"
     headers = {"host": domain, "cookie": cookie}
+    if not direct:
+        if identity != "":
+            headers["x-hc-user-id"] = user if identity is None else identity
+        headers["x-hc-source"] = source
     options = {"headers": headers}
     if origin:
         headers["origin"] = origin
     if form is not None:
         headers["content-type"] = "application/x-www-form-urlencoded"
         options.update(method="POST", body=urlencode(form))
-    output = inside("app-" + user, "node", "--input-type=module", "-e", js,
-                    json.dumps({"path": path, "options": options}))
+    client = ("vue-" if direct else "app-") + user
+    port = ports(user)["web"] if direct else 8090
+    output = inside(client, "node", "--input-type=module", "-e", js,
+                    json.dumps({"path": path, "options": options, "port": port}))
     return json.loads(output)
 
 
-def login(user):
-    status, cookie, body = request(user, "/api/v2/auth/login", form={
-        "username": "admin", "password": f"fixture-{user}-$-only"})
-    assert status in (200, 204) and cookie, (user, status, body, bool(cookie))
+def login(user, previous=""):
+    status, cookie, body = request(user, "/api/v2/app/version", origin=f"https://{user}.example.test", cookie=previous)
+    assert status == 200 and body.lstrip("v") == ".".join(version.split(".")[:3])
+    assert cookie and cookie.startswith("QBT_SID_") and {"httponly", "secure", "samesite=lax"} <= {
+        attr.strip().lower() for attr in cookie.split(";")[1:]}
     return cookie.split(";")[0]
 
 
@@ -73,7 +79,10 @@ def hashes(user, cookie):
 
 def check():
     # Seed a legacy profile, preserving a custom setting and its download path.
-    legacy = ("[Preferences]\nWebUI\\Address=*\nWebUI\\LocalHostAuth=false\n"
+    legacy = ("[Meta]\nMigrationVersion=12\n"
+              "[WebUI]\nAddress=*\nLocalHostAuth=false\nCSRFProtection=false\nHostHeaderValidation=false\n"
+              "AuthSubnetWhitelistEnabled=true\nAuthSubnetWhitelist=0.0.0.0/0, ::/0\nWebUI\\LocalHostAuth=false\n"
+              "[Preferences]\nWebUI\\Address=*\nWebUI\\LocalHostAuth=false\n"
               "WebUI\\CSRFProtection=false\nWebUI\\HostHeaderValidation=false\n"
               "WebUI\\AuthSubnetWhitelistEnabled=true\nDownloads\\SavePath=/home/Downloads/\n"
               "[BitTorrent]\nSession\\QueueingSystemEnabled=true\n[LegalNotice]\nAccepted=true\n")
@@ -83,7 +92,7 @@ def check():
     for user in ("a", "b"):
         for _ in range(60):
             try:
-                if request(user, "/backend/ping")[2] == "pong" and request(user, "/api/v2/app/version")[0] == 403:
+                if request(user, "/backend/ping")[2] == "pong" and request(user, "/api/v2/app/version", direct=True)[0] == 403:
                     break
             except (subprocess.CalledProcessError, ValueError):
                 pass
@@ -96,11 +105,26 @@ def check():
     cookies = {}
     for user in ("a", "b"):
         assert request(user, "/")[0] == 200
+        for rejected in ({"identity": ""}, {"identity": "other"}, {"source": "app:other"},
+                         {"host": "foreign.example.test"}, {"origin": "https://foreign.example.test"}):
+            status, cookie, _ = request(user, "/api/v2/app/version", **rejected)
+            assert status == 403 and not cookie
+        assert request(user, "/api/v2/torrents/info")[0] == 403
         cookies[user] = login(user)
-        assert request(user, "/api/v2/app/version", cookie=cookies[user])[2].lstrip("v") == ".".join(version.split(".")[:3])
+        assert request(user, "/backend/config", cookie=cookies[user])[0] == 200
         assert request(user, "/api/v2/app/version", cookie=cookies[user], host="foreign.example.test")[0] >= 400
         assert request(user, "/api/v2/app/version", cookie=cookies[user], origin="https://foreign.example.test")[0] >= 400
-    assert request("b", "/api/v2/app/version", cookie=cookies["a"])[0] == 403
+        status, _, prefs = request(user, "/api/v2/app/preferences", cookie=cookies[user])
+        assert status == 200
+        prefs = json.loads(prefs)
+        assert prefs["web_ui_address"] == "127.0.0.1" and prefs["web_ui_port"] == ports(user)["web"]
+        assert not prefs["bypass_local_auth"] and not prefs["bypass_auth_subnet_whitelist_enabled"]
+        assert prefs["web_ui_csrf_protection_enabled"] and prefs["web_ui_host_header_validation_enabled"]
+    assert request("b", "/api/v2/torrents/info", cookie=cookies["a"])[0] == 403
+    assert request("a", "/api/v2/torrents/info", cookie=cookies["a"], identity="b")[0] == 403
+    status, direct_cookie, _ = request("a", "/api/v2/auth/login", direct=True,
+                                       form={"username": "admin", "password": "fixture-a-$-only"})
+    assert status in (200, 204) and direct_cookie
     infohash = "1d0f" * 10
     status, _, _ = request("a", "/api/v2/torrents/add", cookie=cookies["a"],
                            form={"urls": "magnet:?xt=urn:btih:" + infohash, "stopped": "true"})
@@ -134,15 +158,16 @@ for i, port in enumerate(map(int, sys.argv[1:])):
     compose("restart", "q-a")
     for _ in range(30):
         try:
-            if request("a", "/api/v2/app/version")[0] == 403:
+            if request("a", "/api/v2/app/version", direct=True)[0] == 403:
                 break
         except subprocess.CalledProcessError:
             pass
         time.sleep(1)
     else:
         raise RuntimeError("Instance a did not return after restart")
-    assert ports("a") == a
-    assert hashes("a", login("a")) == [infohash]
+    restarted = ports("a")
+    assert restarted == a, (a, restarted)
+    assert hashes("a", login("a", cookies["a"])) == [infohash]
 
 
 manifests = {user: json.loads((work / f"{user}.json").read_text()) for user in ("a", "b")}
@@ -180,6 +205,7 @@ for user, manifest in manifests.items():
             "environment": spec["environment"], "volumes": mounts}
     services["app-"+user] = {
         "image": app["image"], "platform": platform, "entrypoint": ["/lzcapp/pkg/content/entry.cjs"],
+        "environment": [*app["environment"], f"LAZYCAT_APP_DEPLOY_UID={user}", f"LAZYCAT_APP_DOMAIN={user}.example.test"],
         "volumes": [package_mount, f"{user}-vue-network:/lzcapp/var/vue-network"]}
 for service in services.values():
     service["stop_grace_period"] = "2s"
