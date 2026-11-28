@@ -2,11 +2,11 @@
   "lpk": {
     "httpbin": {"id": 1, "package": "com.github.moonfruit.httpbin"},
     "myip": {"id": 2, "package": "com.github.moonfruit.myip"},
-    "haos": {"id": 3, "package": "com.github.moonfruit.haos", "architectures": ["amd64"]},
+    "haos": {"id": 3, "package": "com.github.moonfruit.haos"},
     "hivision-idphotos": {"id": 4, "package": "com.github.moonfruit.hivision-idphotos"},
-    "aria2": {"id": 5, "package": "com.github.moonfruit.ariang", "architectures": ["amd64"]},
+    "aria2": {"id": 5, "package": "com.github.moonfruit.ariang"},
     "caddy": {"id": 6, "package": "com.github.moonfruit.caddy"},
-    "bambu-studio": {"id": 7, "package": "com.github.moonfruit.bambustudio", "architectures": ["amd64"]},
+    "bambu-studio": {"id": 7, "package": "com.github.moonfruit.bambustudio"},
     "vuetorrent": {"id": 8, "package": "com.github.moonfruit.vuetorrent"}
   },
   "images": {

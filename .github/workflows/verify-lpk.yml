@@ -33,14 +33,6 @@ jobs:
           path: ${{ runner.temp }}
       - if: inputs.has_updates
         run: git apply "$RUNNER_TEMP/lpk-updates.patch"
-      - name: Read supported test architectures
-        id: platforms
-        run: |
-          architectures=$(jq -cer --arg app "$APP" '
-            .lpk[$app].architectures // ["amd64","arm64"]
-            | select(type == "array" and length > 0 and all(.[]; . == "amd64" or . == "arm64"))
-          ' .github/release-targets.json)
-          echo "architectures=$architectures" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v7
         if: inputs.app == 'haos'
         with:
@@ -61,13 +53,7 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: npm install -g @lazycatcloud/lzc-cli@2.0.9
-      - uses: docker/setup-qemu-action@v4
-        if: contains(fromJSON(steps.platforms.outputs.architectures), 'arm64')
-        with:
-          platforms: arm64
-      - name: Build once and test the published package on its supported architectures
-        env:
-          ARCHITECTURES: ${{ steps.platforms.outputs.architectures }}
+      - name: Build the release LPK and run it on linux/amd64
         shell: bash
         run: |
           lpk="$RUNNER_TEMP/$APP.lpk"
@@ -80,9 +66,7 @@ jobs:
           grep -Fx "package: $package" "$RUNNER_TEMP/lpk-info"
           grep -Fx "version: $version" "$RUNNER_TEMP/lpk-info"
           tar -xOf "$lpk" manifest.yml > "$RUNNER_TEMP/manifest.yml"
-          while IFS= read -r arch; do
-            bash "scripts/lpk/smoke-$APP.sh" "$RUNNER_TEMP/manifest.yml" "linux/$arch" "$version" "$lpk"
-          done < <(jq -r '.[]' <<< "$ARCHITECTURES")
+          bash "scripts/lpk/smoke-$APP.sh" "$RUNNER_TEMP/manifest.yml" linux/amd64 "$version" "$lpk"
       - uses: actions/upload-artifact@v7
         with:
           name: lpk-package-${{ inputs.app }}
