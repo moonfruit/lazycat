@@ -1,7 +1,13 @@
 package: com.github.moonfruit.seq
-version: 2026.1.17114
+version: 2026.1.17526
 name: Seq
 description: The self-hosted search, analysis, and alerting server built for modern structured log data.
 author: MoonFruit
 license: https://datalust.co/doc/eula-current.pdf
 homepage: https://datalust.co/seq
+admin_only: true
+min_os_version: 1.5.0
+locales:
+  zh-CN:
+    name: Seq
+    description: 使用懒猫管理员账号登录，集中接收、查询和分析 HTTP 与 GELF 结构化日志。

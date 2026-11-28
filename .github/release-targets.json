@@ -7,7 +7,8 @@
     "aria2": {"id": 5, "package": "com.github.moonfruit.ariang"},
     "caddy": {"id": 6, "package": "com.github.moonfruit.caddy"},
     "bambu-studio": {"id": 7, "package": "com.github.moonfruit.bambustudio"},
-    "vuetorrent": {"id": 8, "package": "com.github.moonfruit.vuetorrent"}
+    "vuetorrent": {"id": 8, "package": "com.github.moonfruit.vuetorrent"},
+    "seq": {"id": 9, "package": "com.github.moonfruit.seq"}
   },
   "images": {
     "aria2": {"versionEnv": "ARIA2_VERSION"},

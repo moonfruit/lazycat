@@ -1,6 +1,15 @@
 application:
   subdomain: seq
   oidc_redirect_path: /oidc/callback
+  injects:
+    - id: require-lazycat-admin
+      on: request
+      auth_required: false
+      when: ["/*"]
+      do: |
+        if (!ctx.safe_uid || ctx.headers.get("X-HC-User-Role") !== "ADMIN") {
+          ctx.response.send(403, "Administrator access required")
+        }
   upstreams:
     # 以 https 回源（自签证书，由 seqinit 生成），Seq 才会生成
     # https 且不带端口的 OIDC redirect_uri，与懒猫注册的回调地址一致

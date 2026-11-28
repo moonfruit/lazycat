@@ -55,21 +55,17 @@ wait-for-api() {
 
 bootstrap-token() {
     local args=(-t "LazyCat OIDC Setup" -s "$SETUP_URI"
-        --permissions Ingest,Read,Write,Project,Organization,System)
+        --permissions "Ingest,Read,Write,Project,Organization,System")
+    local tmp="$TOKEN_FILE.tmp"
     umask 077
-    if seqcli apikey create "${args[@]}" >"$TOKEN_FILE" 2>/dev/null; then
-        # 匿名创建成功说明处于首启无认证窗口：释放内置 admin 占用的用户名额
-        seqcli user remove -i user-admin -s "$SETUP_URI" 2>/dev/null &&
-            log "已删除内置 admin 用户，等待 OIDC 首次登录自动建号"
-        return 0
+    if ! seqcli apikey create "${args[@]}" >"$tmp" 2>/dev/null; then
+        if [[ -z $SEQ_SETUP_ADMINPASSWORD ]] || ! seqcli apikey create "${args[@]}" \
+                --connect-username admin --connect-password "$SEQ_SETUP_ADMINPASSWORD" >"$tmp"; then
+            rm -f "$tmp"
+            return 1
+        fi
     fi
-    if [[ -n $SEQ_SETUP_ADMINPASSWORD ]]; then
-        seqcli apikey create "${args[@]}" \
-            --connect-username admin \
-            --connect-password "$SEQ_SETUP_ADMINPASSWORD" >"$TOKEN_FILE" && return 0
-    fi
-    rm -f "$TOKEN_FILE"
-    return 1
+    [[ -s $tmp ]] && mv "$tmp" "$TOKEN_FILE"
 }
 
 # 与现值一致则跳过：重复 PUT AuthenticationProvider 会解绑既有用户身份
@@ -90,6 +86,17 @@ configure() {
         log "无法创建 API key"
         return 1
     fi
+    # Do this after persisting the key so interruption between these steps is retryable.
+    local auth=(-s "$SETUP_URI" -a "$(<"$TOKEN_FILE")")
+    local enabled users
+    enabled=$(seqcli setting show "${auth[@]}" -n IsAuthenticationEnabled) || return 1
+    if [[ ${enabled,,} == false ]]; then
+        users=$(seqcli user list "${auth[@]}" --json) || return 1
+        if [[ $users == *'"user-admin"'* ]]; then
+            seqcli user remove "${auth[@]}" -i user-admin || return 1
+            log "已释放初始 admin 席位，等待首位管理员通过 OIDC 登录"
+        fi
+    fi
     ensure-setting OpenIdConnectAuthority "$LAZYCAT_AUTH_OIDC_ISSUER_URI" &&
         ensure-setting OpenIdConnectClientId "$LAZYCAT_AUTH_OIDC_CLIENT_ID" &&
         ensure-setting OpenIdConnectClientSecret "$LAZYCAT_AUTH_OIDC_CLIENT_SECRET" &&
@@ -101,8 +108,8 @@ configure() {
 }
 
 if [[ -z $LAZYCAT_AUTH_OIDC_CLIENT_ID || -z $LAZYCAT_AUTH_OIDC_CLIENT_SECRET || -z $LAZYCAT_AUTH_OIDC_ISSUER_URI ]]; then
-    log "未注入 OIDC 环境变量，跳过认证配置"
-    exec seqentry "$@"
+    log "缺少懒猫 OIDC 配置，停止启动"
+    exit 1
 fi
 
 WANT=$(fingerprint)
@@ -114,22 +121,28 @@ log "OIDC 配置有变，先由临时实例写入，避免正式实例沿用旧 
 # seqinit 每次启动都会把 api.listenUris/ingestionPorts 重置回默认，故必须在它之后收窄；
 # 临时实例只听本机高位端口，lzcinit 代理与 gelf 都连不上，配置期间外部无法访问。
 # 正式实例 exec seqentry 时 seqinit 会再跑一次，把两项重置回默认，无需手动还原。
-seqinit "$@"
-seqsvr config set -k api.listenUris -v "$SETUP_URI,$SETUP_INGEST_URI"
-seqsvr config set -k api.ingestionPorts -v "${SETUP_INGEST_URI##*:}"
+seqinit "$@" || exit 1
+seqsvr config set -k api.listenUris -v "$SETUP_URI,$SETUP_INGEST_URI" || exit 1
+seqsvr config set -k api.ingestionPorts -v "${SETUP_INGEST_URI##*:}" || exit 1
 seqsvr run &
 SETUP_PID=$!
+stop-setup() {
+    kill "$SETUP_PID" 2>/dev/null || true
+    wait "$SETUP_PID" 2>/dev/null || true
+}
+trap stop-setup EXIT
+trap 'exit 1' INT TERM
 
-if configure; then
-    printf '%s' "$WANT" >"$FINGERPRINT_FILE"
-    log "OIDC 认证配置完成"
-else
-    log "OIDC 认证配置失败，仍以现有设置启动"
+if ! configure; then
+    log "OIDC 配置失败，停止启动"
+    exit 1
 fi
+printf '%s' "$WANT" >"$FINGERPRINT_FILE.tmp" && mv "$FINGERPRINT_FILE.tmp" "$FINGERPRINT_FILE" || exit 1
+log "OIDC 认证配置完成"
 
 # 必须等临时实例完全退出，正式实例才拿得到事件存储的文件锁
-kill "$SETUP_PID" 2>/dev/null
-wait "$SETUP_PID" 2>/dev/null
+stop-setup
+trap - EXIT INT TERM
 
 log "临时实例已停止，启动正式实例"
 exec seqentry "$@"
