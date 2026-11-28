@@ -3,7 +3,8 @@ ext_config:
 services:
   qbit:
     image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls490
-    entrypoint: /usr/bin/python3 /opt/vuetorrent/start-qbit.py
+    entrypoint: /usr/bin/python3
+    command: /lzcapp/pkg/content/start-qbit.py
     environment:
       - TZ=Asia/Shanghai
       - {{ printf "QBIT_DOMAIN=%s" .S.AppDomain | printf "%q" }}
@@ -11,13 +12,13 @@ services:
       - {{ printf "QBIT_BT_PORT=%s" (.U.BTPort | default "") | printf "%q" }}
     network_mode: host
     binds:
-      - /lzcapp/pkg/content:/opt/vuetorrent:ro
       - /lzcapp/var/qbittorrent:/config
       - /lzcapp/var/vue-network:/run/lzc-vue
       - /lzcapp/run/mnt/home:/home
   vue:
     image: &vue_image ghcr.io/vuetorrent/vuetorrent-backend:2.7.4
-    entrypoint: /usr/local/bin/node /opt/vuetorrent/start-vue.mjs
+    entrypoint: /usr/local/bin/node
+    command: /lzcapp/pkg/content/start-vue.mjs
     network_mode: host
     depends_on:
       - qbit
@@ -30,7 +31,6 @@ services:
       - {{ printf "GITHUB_AUTH=%s" . | printf "%q" }}
       {{- end }}
     binds:
-      - /lzcapp/pkg/content:/opt/vuetorrent:ro
       - /lzcapp/var/vue-network:/run/lzc-vue
       - /lzcapp/var/config:/config
       - /lzcapp/var/vuetorrent:/vuetorrent

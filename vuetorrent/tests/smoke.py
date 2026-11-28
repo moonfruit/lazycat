@@ -150,12 +150,7 @@ first = manifests["a"]
 qbit_image = first["services"]["qbit"]["image"]
 vue_image = first["services"]["vue"]["image"]
 tag = next(s.split("=")[1] for s in first["services"]["vue"]["environment"] if s.startswith("RELEASE_TYPE="))
-archive = work / "ui.zip"
-urlretrieve(f"https://github.com/VueTorrent/VueTorrent/releases/download/{tag}/vuetorrent.zip", archive)
-with zipfile.ZipFile(archive) as z:
-    z.extractall(work / "ui")
-for image in (qbit_image, vue_image):
-    run("docker", "pull", "--platform", platform, image, stdout=subprocess.DEVNULL)
+package_mount = f"{work}/content:/lzcapp/pkg/content:ro"
 idle = {"image": qbit_image, "platform": platform, "entrypoint": ["sleep", "infinity"]}
 services = {"simhost": idle, "lan": idle}
 volumes = {}
@@ -166,12 +161,13 @@ for user, manifest in manifests.items():
     for short, name in (("q", "qbit"), ("vue", "vue")):
         spec = manifest["services"][name]
         assert spec["network_mode"] == "host"
-        mounts = []
+        mounts = [package_mount]
         for bind in spec["binds"]:
-            source, dest, *mode = bind.split(":")
-            if source == "/lzcapp/pkg/content":
-                mounts.append(f"{work}:{dest}:ro")
-            elif dest == "/vuetorrent":
+            parts = bind.split(":")
+            if len(parts) != 2:
+                raise ValueError(f"Invalid LazyCat bind in {name}: {bind!r}; expected source:destination")
+            source, dest = parts
+            if dest == "/vuetorrent":
                 mounts.append(f"{work}/ui:{dest}:ro")
             else:
                 volume = user + "-" + source.rsplit("/", 1)[1]
@@ -179,15 +175,22 @@ for user, manifest in manifests.items():
                 mounts.append(f"{volume}:{dest}")
         services[f"{short}-{user}"] = {
             "image": spec["image"], "platform": platform,
-            "network_mode": "service:simhost", "entrypoint": spec["entrypoint"].split(),
+            "network_mode": "service:simhost", "entrypoint": [spec["entrypoint"]],
+            "command": [spec["command"]],
             "environment": spec["environment"], "volumes": mounts}
     services["app-"+user] = {
         "image": app["image"], "platform": platform, "entrypoint": ["/lzcapp/pkg/content/entry.cjs"],
-        "volumes": [f"{work}:/lzcapp/pkg/content:ro", f"{user}-vue-network:/lzcapp/var/vue-network"]}
+        "volumes": [package_mount, f"{user}-vue-network:/lzcapp/var/vue-network"]}
 for service in services.values():
     service["stop_grace_period"] = "2s"
 compose_file.write_text(json.dumps({"services": services, "volumes": volumes,
                                     "networks": {"default": {"internal": True}}}))
+archive = work / "ui.zip"
+urlretrieve(f"https://github.com/VueTorrent/VueTorrent/releases/download/{tag}/vuetorrent.zip", archive)
+with zipfile.ZipFile(archive) as z:
+    z.extractall(work / "ui")
+for image in (qbit_image, vue_image):
+    run("docker", "pull", "--platform", platform, image, stdout=subprocess.DEVNULL)
 try:
     compose("up", "-d", "simhost")
     check()
