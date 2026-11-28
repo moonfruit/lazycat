@@ -8,6 +8,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 不存在跨应用的源代码共享，**`aipod/Makefile` 复用 `../router/src/`** 这一个例外。
 
+## LPK 发布架构（核心原则）
+
+正式 LPK 的唯一支持目标是 `linux/amd64`。选择运行时镜像和打包原生二进制时，必须确保它们支持 amd64。发布到 GitHub Releases 和喵喵软件源前，须用待发布的 LPK 在 `linux/amd64` 上通过运行测试。
+
+本机开发和测试可以使用 `linux/arm64` 镜像。记录测试结果时注明实际运行架构，arm64 结果仅作为补充验证。
+
 ## 通用构建工作流
 
 所有应用目录的 `Makefile` 遵循同一模式，命令应在该应用目录内执行：
@@ -60,4 +66,4 @@ make update     # 当目录下存在 update.sh 时运行它
 
 ## CI
 
-`.github/workflows/build-*.yml` 只构建 `docker/` 下的基础镜像，**不对 `.lpk` 做 CI**——`.lpk` 的发布完全本地完成（`make` → `make install`）。新增镜像目录时同步添加对应 workflow，触发 paths 至少包含该 Dockerfile 与 workflow 自身。
+公开 LPK 由 `.github/workflows/publish-lpks.yml` 调用 `verify-lpk.yml` 构建并测试，通过验证的包随后发布到 GitHub Releases 和喵喵软件源。基础镜像由 `.github/workflows/build-*.yml` 单独构建，其目标架构由各镜像的工作流声明。
