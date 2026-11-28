@@ -1,31 +1,31 @@
-#!/bin/busybox sh
+#!/bin/sh
+set -eu
+
 fetch() {
-    local key="$1"
-    local url="$2"
-
-    if [[ -z "$url" ]]; then
-        return 1
-    fi
-
-    local value
-    if value=$(curl -fsSL "$url") && [[ -n "$value" ]]; then
-        if [[ -z "$SETTINGS" ]]; then
-            SETTINGS="\"$key\":\"$value\""
-        else
-            SETTINGS="$SETTINGS,\"$key\":\"$value\""
-        fi
-        echo "$key=$value"
-    fi
+    curl -fsSL --connect-timeout 5 --max-time 25 "$1"
 }
 
-fetch bt-external-ip "${IP_URL:-ipv4.ip.sb}"
-fetch bt-tracker "${TRACKER_URL:-https://cdn.jsdelivr.net/gh/XIU2/TrackersListCollection/best_aria2.txt}"
+# The image has BusyBox and curl. Accept tracker URLs as data and escape
+# JSON strings before putting upstream text into a changeGlobalOption call.
+ip=$(fetch "${IP_URL:-https://ipv4.ip.sb}" || :)
+trackers=$(fetch "${TRACKER_URL:-https://cdn.jsdelivr.net/gh/XIU2/TrackersListCollection/best_aria2.txt}" || :)
+options=$(printf '%s\n' "$trackers" | awk -F '[,[:space:]]+' '
+    { for (i = 1; i <= NF; i++)
+        if ($i ~ /^(https?|udp|wss?):\/\// && $i !~ /[[:cntrl:]"\\]/) {
+            list = list (list ? "," : "") $i
+        }
+    }
+    END { if (list) printf "\"bt-tracker\":\"%s\"", list }')
+case "$ip" in
+    ''|*[!0-9.]*) ;;
+    *) options="${options}${options:+,}\"bt-external-ip\":\"$ip\"" ;;
+esac
+[ -n "$options" ] || { echo "No tracker or IP update available" >&2; exit 1; }
 
-if [[ -n "$SETTINGS" ]]; then
-    ID=$(date +%s)
-    JSON='{"id":"'$ID'","jsonrpc":"2.0","method":"aria2.changeGlobalOption","params":["token:aria2",{'"$SETTINGS}]}"
-
-    curl -fsSL -X POST -H 'Content-Type: application/json' \
-        --data "$JSON" http://aria2:6880/jsonrpc
-    echo
-fi
+reply=$(printf '{"jsonrpc":"2.0","id":"cron","method":"aria2.changeGlobalOption","params":["token:%s",{%s}]}' "${ARIA2_RPC_SECRET:?}" "$options" |
+    curl -fsS --max-time 10 -H 'Content-Type: application/json' --data-binary @- http://aria2:6800/jsonrpc)
+printf '%s\n' "$reply" | grep -Eq '"result"[[:space:]]*:[[:space:]]*"OK"' || {
+    echo "aria2 rejected the settings update" >&2
+    exit 1
+}
+echo "aria2 settings updated"

@@ -1,0 +1,13 @@
+name: AriaNg
+package: com.github.moonfruit.ariang
+version: 1.37.0.1
+description: 在 x86-64 微服上通过 AriaNg 管理 aria2 下载，文件保存到当前用户的 Downloads 目录。
+license: https://choosealicense.com/licenses/gpl-3.0/
+homepage: https://github.com/mayswind/AriaNg
+author: MoonFruit
+min_os_version: 1.5.0
+permissions:
+  required:
+    - net.internet
+    - document.read
+    - document.write

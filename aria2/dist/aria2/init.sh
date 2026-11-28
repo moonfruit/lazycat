@@ -1,16 +1,12 @@
-#!/bin/busybox sh
-DIR=/root/.aria2
-FILE=aria2.conf
-
-cd $DIR || exit 1
-if [[ ! -f $FILE.md5 ]] || md5sum -c $FILE.md5; then
-    BASE=$(dirname "$0")
-    cp "$BASE/$FILE" $DIR
-    md5sum $FILE >$FILE.md5
-    if [[ ! -f session ]]; then
-        touch session
-    fi
-    if [[ ! -f server-stat ]]; then
-        touch server-stat
-    fi
-fi
+#!/bin/sh
+set -eu
+umask 077
+case "$ARIA2_RPC_SECRET" in ''|*[!0-9a-f]*) exit 1 ;; esac
+[ "${#ARIA2_RPC_SECRET}" -eq 64 ]
+cd /root/.aria2
+cat /pkg/aria2.conf > aria2.conf.tmp
+printf '\nrpc-secret=%s\n' "$ARIA2_RPC_SECRET" >> aria2.conf.tmp
+mv aria2.conf.tmp aria2.conf
+touch session server-stat
+printf '{"secret":"%s"}\n' "$ARIA2_RPC_SECRET" > /run/ariang/instance.json.tmp
+mv /run/ariang/instance.json.tmp /run/ariang/instance.json
