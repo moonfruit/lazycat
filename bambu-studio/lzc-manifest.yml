@@ -1,12 +1,6 @@
-name: BambuStudio
-package: com.github.moonfruit.bambustudio
-version: 2.2.2.56
-description: The open-source, cutting-edge, feature-rich slicing software for 3D printers.
-license: https://choosealicense.com/licenses/agpl-3.0/
-homepage: https://github.com/bambulab/BambuStudio
-author: MoonFruit
 application:
   subdomain: bambu-studio
+  multi_instance: false
   gpu_accel: true
   upstreams:
     - location: /
