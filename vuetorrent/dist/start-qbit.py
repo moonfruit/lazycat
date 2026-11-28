@@ -97,9 +97,9 @@ def configure(text, settings):
                 written.add(section)
             continue
         key = line.partition("=")[0].strip()
-        # qBittorrent 5.3 migrated Preferences/WebUI to WebUI only once.
-        # Clear managed aliases even on profiles that have already migrated.
-        if section in ("Preferences", "WebUI") and key in old_web_keys:
+        # Preferences aliases for enforced runtime settings can override the
+        # canonical values when qBittorrent opens its profile.
+        if section == "Preferences" and key in old_web_keys:
             continue
         if key not in settings.get(section, {}):
             output.append(line)
@@ -131,9 +131,11 @@ def main():
     ports = {"bt": bt, "web": web, "auto_bt": saved.get("auto_bt") if manual else bt}
 
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    text = (CONFIG if CONFIG.exists() else Path("/defaults/qBittorrent.conf")).read_text()
-    text = re.sub(r"(?m)^(Downloads\\(?:SavePath|TempPath)|Session\\(?:DefaultSavePath|TempPath))=/downloads(?=/|$)",
-                  r"\1=/home/Downloads", text)
+    if CONFIG.exists():
+        text = CONFIG.read_text()
+    else:
+        # Use the document mount for the default paths on a fresh installation.
+        text = Path("/defaults/qBittorrent.conf").read_text().replace("=/downloads/", "=/home/Downloads/")
     Path("/home/Downloads").mkdir(parents=True, exist_ok=True)
     salt = secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha512", password.encode(), salt, 100000)
@@ -142,7 +144,7 @@ def main():
         "WebUI": {
             "Address": "127.0.0.1", "Port": web, "ServerDomains": domain,
             "Username": "admin", "Password_PBKDF2": f'"@ByteArray({encoded})"',
-            "LocalHostAuth": "true", "AuthSubnetWhitelistEnabled": "false", "AuthSubnetWhitelist": "",
+            "LocalHostAuth": "true",
             "CSRFProtection": "true", "HostHeaderValidation": "true", "SecureCookie": "true",
             "ReverseProxySupportEnabled": "false", r"HTTPS\Enabled": "false", "UseUPnP": "false",
         },
