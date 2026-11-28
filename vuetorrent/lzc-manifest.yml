@@ -8,7 +8,7 @@ services:
     environment:
       - TZ=Asia/Shanghai
       - {{ printf "QBIT_DOMAIN=%s" .S.AppDomain | printf "%q" }}
-      - {{ printf "QBIT_PASSWORD_B64=%s" (.U.WebUIPassword | default "" | b64enc) | printf "%q" }}
+      - &webui_password {{ printf "QBIT_PASSWORD_B64=%s" (.U.WebUIPassword | default (stable_secret (printf "vuetorrent-webui/%s" .S.DeployID) | sha256sum) | b64enc) | printf "%q" }}
       - {{ printf "QBIT_BT_PORT=%s" (.U.BTPort | default "") | printf "%q" }}
     network_mode: host
     binds:
@@ -39,5 +39,7 @@ application:
   subdomain: vuetorrent
   background_task: true
   multi_instance: true
+  environment:
+    - *webui_password
   routes:
     - /=exec://8090,/lzcapp/pkg/content/entry.cjs

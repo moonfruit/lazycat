@@ -44,7 +44,12 @@ def reserve(port, peer):
                 with socket.socket(family, kind) as probe:
                     if family == socket.AF_INET6:
                         probe.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+                    if kind == socket.SOCK_STREAM:
+                        # Finished WebUI connections can remain in TIME_WAIT after a restart.
+                        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                     probe.bind((address, port))
+                    if kind == socket.SOCK_STREAM:
+                        probe.listen()
             except OSError as exc:
                 if family != socket.AF_INET6 or exc.errno not in (
                     errno.EAFNOSUPPORT, errno.EPROTONOSUPPORT, errno.EADDRNOTAVAIL
@@ -81,15 +86,25 @@ def configure(text, settings):
     # if the same key appears more than once in an old installation.
     output = []
     section = None
+    written = set()
+    old_web_keys = {"WebUI\\" + key for key in settings["WebUI"]}
     for line in text.splitlines():
         if line.startswith("[") and line.endswith("]"):
             section = line[1:-1]
             output.append(line)
-            output.extend(f"{k}={v}" for k, v in settings.get(section, {}).items())
-        elif line.partition("=")[0] not in settings.get(section, {}):
+            if section not in written:
+                output.extend(f"{k}={v}" for k, v in settings.get(section, {}).items())
+                written.add(section)
+            continue
+        key = line.partition("=")[0].strip()
+        # qBittorrent 5.3 migrated Preferences/WebUI to WebUI only once.
+        # Clear managed aliases even on profiles that have already migrated.
+        if section in ("Preferences", "WebUI") and key in old_web_keys:
+            continue
+        if key not in settings.get(section, {}):
             output.append(line)
     for name, values in settings.items():
-        if f"[{name}]" not in output:
+        if name not in written:
             output.extend(["", f"[{name}]"])
             output.extend(f"{k}={v}" for k, v in values.items())
     return "\n".join(output) + "\n"
@@ -123,14 +138,17 @@ def main():
     salt = secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha512", password.encode(), salt, 100000)
     encoded = ":".join(base64.b64encode(value).decode() for value in (salt, digest))
-    settings = {"Preferences": {
-        r"WebUI\Address": "127.0.0.1", r"WebUI\Port": web, r"WebUI\ServerDomains": domain,
-        r"WebUI\Username": "admin", r"WebUI\Password_PBKDF2": f'"@ByteArray({encoded})"',
-        r"WebUI\AuthSubnetWhitelist": "", r"WebUI\AuthSubnetWhitelistEnabled": "false",
-        r"WebUI\LocalHostAuth": "true", r"WebUI\CSRFProtection": "true",
-        r"WebUI\HostHeaderValidation": "true", r"WebUI\ReverseProxySupportEnabled": "false",
-        r"WebUI\HTTPS\Enabled": "false", r"Connection\PortRangeMin": bt,
-    }, "BitTorrent": {r"Session\Port": bt}}
+    settings = {
+        "WebUI": {
+            "Address": "127.0.0.1", "Port": web, "ServerDomains": domain,
+            "Username": "admin", "Password_PBKDF2": f'"@ByteArray({encoded})"',
+            "LocalHostAuth": "true", "AuthSubnetWhitelistEnabled": "false", "AuthSubnetWhitelist": "",
+            "CSRFProtection": "true", "HostHeaderValidation": "true", "SecureCookie": "true",
+            "ReverseProxySupportEnabled": "false", r"HTTPS\Enabled": "false", "UseUPnP": "false",
+        },
+        "Preferences": {r"Connection\PortRangeMin": bt},
+        "BitTorrent": {r"Session\Port": bt},
+    }
     atomic_write(CONFIG, configure(text, settings))
     atomic_write(PORTS, json.dumps(ports) + "\n")
     print(f"qBittorrent BT TCP/UDP {bt}, local WebUI 127.0.0.1:{web}", flush=True)

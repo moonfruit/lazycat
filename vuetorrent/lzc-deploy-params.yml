@@ -2,7 +2,8 @@ params:
   - id: WebUIPassword
     type: secret
     name: WebUI password
-    description: Choose a password of at least 12 characters for this instance. Sign in to VueTorrent as admin.
+    description: LazyCat signs you in automatically. Leave blank for an instance-specific password, or set at least 12 characters for local admin access.
+    optional: true
   - id: BTPort
     type: string
     name: BT listening port (TCP and UDP)
@@ -19,7 +20,7 @@ locales:
   zh:
     WebUIPassword:
       name: WebUI 管理密码
-      description: 为本实例设置至少 12 个字符的密码，在 VueTorrent 使用 admin 登录。
+      description: 从懒猫打开会自动登录。留空即为本实例生成密码，如需从微服本机使用 admin 直连，可自行设置至少 12 个字符。
     BTPort:
       name: BT 入站端口（TCP 和 UDP）
       description: 留空自动分配并记住端口，也可填写 1024–65535 以匹配路由器的端口转发规则。
