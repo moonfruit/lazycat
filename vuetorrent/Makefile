@@ -2,7 +2,7 @@ DIST := $(shell fd -tf . dist)
 
 all: app.lpk
 
-app.lpk: lzc-* $(DIST)
+app.lpk: package.yml lzc-* $(DIST)
 	lzc-cli project build -o app.lpk
 
 clean:
