@@ -1,7 +1,10 @@
 package: com.github.moonfruit.caddy
-version: 2.11.2
+version: 2.11.9
 name: Caddy
-description: Fast and extensible multi-platform HTTP/1-2-3 web server with automatic HTTPS
+description: 通过 Caddy 浏览和下载当前用户 Public 目录中的文件。
 author: MoonFruit
 license: https://choosealicense.com/licenses/apache-2.0/
 homepage: https://github.com/caddyserver/caddy
+permissions:
+  required:
+    - document.read

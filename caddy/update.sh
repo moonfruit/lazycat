@@ -1,21 +1,9 @@
 #!/usr/bin/env bash
-if [[ -z "$PROXY_ENABLED" ]] && hash proxy 2>/dev/null; then
-    exec proxy "$0" "$@"
-fi
+set -euo pipefail
+cd "$(dirname "$0")"
 
-source "$ENV/lib/bash/github.sh"
-
-echo " --- === Updating Caddy === ---"
-VERSION=$(find-latest-version caddyserver caddy)
-sed -e 's/^version:.*/version: '"$VERSION"'/;' \
-    -e 's|\(image: caddy:\).*|\1'"$VERSION"'|' \
-    -i lzc-manifest.yml
-echo "Using version: $VERSION"
-echo
-
-if [[ $1 != "-N" ]]; then
-    if ! git diff --quiet lzc-manifest.yml; then
-        echo " --- === Result === ---"
-        git diff lzc-manifest.yml
-    fi
-fi
+latest=$(skopeo list-tags docker://docker.io/library/caddy | jq -er '
+    [.Tags[] | select(test("^(0|[1-9][0-9]*)([.](0|[1-9][0-9]*)){2}$"))]
+    | max_by(split(".") | map(tonumber)) // error("No stable Caddy image tag found")
+')
+exec bash ../scripts/lpk/update-app-version.sh caddy "$latest" "caddy:$latest" "$@"

@@ -1,10 +1,14 @@
 #!/bin/busybox sh
-DIR=/etc/caddy
-FILE=Caddyfile
+set -eu
+cd /etc/caddy
 
-cd $DIR || exit 1
-if [[ ! -f $FILE.md5 ]] || md5sum -c $FILE.md5; then
-    BASE=$(dirname "$0")
-    cp "$BASE/$FILE" $DIR
-    md5sum $FILE >$FILE.md5
+# A checksum identifies the last packaged default. An untracked configuration
+# can also be user-provided, including on installations older than this marker.
+if [ -f Caddyfile ]; then
+    [ -f Caddyfile.md5 ] && md5sum -s -c Caddyfile.md5 || exit 0
 fi
+
+cp /pkg/Caddyfile Caddyfile.new
+md5sum /pkg/Caddyfile | sed 's|/pkg/Caddyfile$|Caddyfile|' > Caddyfile.md5.new
+mv Caddyfile.new Caddyfile
+mv Caddyfile.md5.new Caddyfile.md5
