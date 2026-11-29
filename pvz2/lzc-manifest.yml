@@ -7,4 +7,4 @@ application:
     - /
 services:
   pvz2:
-    image: gaozih/pvzge@sha256:5df17f8286e0591ae8bf9578ed8fa5252f35dadc457c9c51fadfeade8db5f3b1
+    image: gaozih/pvzge@sha256:858e29faaddf3e7ab66158e0344cffe1cfdd7ca5c6bf6f66e7b1bf0c77a1b3dc

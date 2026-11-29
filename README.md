@@ -4,7 +4,7 @@ Lazycat Apps
 
 ## 公开发布
 
-在喵喵商店订阅 [MoonFruit 软件源](https://moonfruit.github.io/lazycat/source/v2/index.json)。公开应用有 HttpBin、MyIP、Home Assistant OS、HivisionIDPhotos、AriaNg、Caddy、Bambu Studio、VueTorrent 和 Seq。软件源与应用的图标通过 GitHub Pages 提供，每个应用的图标取自它最新发布的 LPK。
+在喵喵商店订阅 [MoonFruit 软件源](https://moonfruit.github.io/lazycat/source/v2/index.json)。公开应用有 HttpBin、MyIP、Home Assistant OS、HivisionIDPhotos、AriaNg、Caddy、Bambu Studio、VueTorrent、Seq 和 PvZ2 Gardendless。软件源与应用的图标通过 GitHub Pages 提供，每个应用的图标取自它最新发布的 LPK。
 
 **LPK 的正式支持架构为 `linux/amd64`。** 每个发布包都须通过 amd64 运行测试。本机开发可使用 `linux/arm64` 镜像做补充验证。
 
