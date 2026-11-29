@@ -19,17 +19,19 @@ if grep -Eq 'ingress:|5253|tsproxy' "$manifest"; then
 fi
 
 work=$(mktemp -d)
+run_vol=$(docker volume create "tailscale-smoke-run-${RANDOM}-$$")
 containers=()
 cleanup() {
     for c in "${containers[@]}"; do
         docker logs --tail 40 "$c" || true
         docker rm -f "$c" >/dev/null || true
     done
+    docker volume rm "$run_vol" >/dev/null || true
     rm -rf "$work"
 }
 trap cleanup EXIT
 
-mkdir -p "$work/content" "$work/state" "$work/run"
+mkdir -p "$work/content"
 python3 - "$lpk" "$work/content" <<'PY'
 import sys
 import tarfile
@@ -63,8 +65,8 @@ tailscaled=$(docker run -d --pull=always --platform "$platform" \
     "${tun_args[@]}" "${extra_args[@]}" \
     -e TS_DEBUG_FIREWALL_MODE=nftables \
     -v "$work/content:/lzcapp/pkg/content:ro" \
-    -v "$work/state:/var/lib" \
-    -v "$work/run:/var/run/tailscale" \
+    --tmpfs /var/lib \
+    -v "$run_vol:/var/run/tailscale" \
     --entrypoint sh "$image" /lzcapp/pkg/content/tailscaled.sh)
 containers+=("$tailscaled")
 
@@ -85,7 +87,7 @@ web=$(docker run -d --platform "$platform" \
     -e TS_HOSTNAME=smoke-box \
     -e TS_EXTRA_ARGS=--accept-routes \
     -v "$work/content:/lzcapp/pkg/content:ro" \
-    -v "$work/run:/var/run/tailscale" \
+    -v "$run_vol:/var/run/tailscale" \
     --entrypoint sh "$image" /lzcapp/pkg/content/web.sh)
 containers+=("$web")
 
