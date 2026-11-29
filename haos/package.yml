@@ -1,5 +1,5 @@
 package: com.github.moonfruit.haos
-version: 0.6.1
+version: 0.6.2
 name: Home Assistant OS
 description: 在懒猫微服上运行 Home Assistant OS。需要支持 KVM 的 x86-64 宿主和名为 enp2s0 的有线网口。
 homepage: https://www.home-assistant.io/
