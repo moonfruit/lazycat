@@ -38,6 +38,16 @@ jobs:
         with:
           go-version-file: haos/src/go.mod
           cache-dependency-path: haos/src/go.sum
+      - uses: actions/setup-go@v7
+        if: inputs.app == 'router' || inputs.app == 'aipod'
+        with:
+          go-version-file: router/src/go.mod
+          cache-dependency-path: router/src/go.sum
+      - name: Test the netmap proxy
+        if: inputs.app == 'router' || inputs.app == 'aipod'
+        run: |
+          go -C router/src test ./...
+          go -C router/src vet ./...
       - name: Test the HAOS guest launcher on Linux
         if: inputs.app == 'haos'
         run: |

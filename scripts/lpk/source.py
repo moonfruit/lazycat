@@ -100,7 +100,8 @@ def release_version(release, slug, version, package_id, package_copy=None):
     return entry, record, release["published_at"]
 
 
-def build_catalog(base_url, releases, icon_dir, targets=None):
+def build_catalog(base_url, releases, icon_dir, targets=None, visibility="public",
+                  filename="index.json", title="MoonFruit 懒猫软件源"):
     if targets is None:
         targets = json.loads(REGISTRY.read_text(encoding="utf-8"))["lpk"]
     apps = []
@@ -112,6 +113,8 @@ def build_catalog(base_url, releases, icon_dir, targets=None):
             or len(set(ids)) != len(ids) or len(set(packages)) != len(packages)):
         raise ValueError("LPK registrations need unique positive app IDs and unique package IDs")
     for slug, target in sorted(targets.items(), key=lambda item: item[1]["id"]):
+        if target.get("visibility", "public") != visibility:
+            continue
         versions = {}
         for release in releases:
             tag = release["tag_name"]
@@ -144,19 +147,27 @@ def build_catalog(base_url, releases, icon_dir, targets=None):
             "iconUrl": icon_url,
             "latestVersion": latest, "versions": [entry for entry, _, _ in ordered], "commentsEnabled": False,
         })
-    if not apps:
+    if visibility == "public" and not apps:
         raise ValueError("No published releases for any registered LPK")
     return {
         "schema": "lazycat.appstore.source.v2", "baseUrl": base_url,
-        "site": {"title": "MoonFruit 懒猫软件源", "sourceUrl": f"{base_url}/source/v2/index.json", "iconUrl": site_icon},
+        "site": {"title": title, "sourceUrl": f"{base_url}/source/v2/{filename}", "iconUrl": site_icon},
         "categories": [], "apps": apps,
     }
 
 
 if __name__ == "__main__":
-    base_url, output = sys.argv[1:]
+    base_url = sys.argv[1].rstrip("/")
+    public_output = Path(sys.argv[2])
+    personal_output = Path(sys.argv[3]) if len(sys.argv) > 3 else None
     endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/releases?per_page=100"
     pages = json.loads(subprocess.check_output(["gh", "api", "--paginate", "--slurp", endpoint]))
-    path = Path(output)
-    catalog = build_catalog(base_url.rstrip("/"), [release for page in pages for release in page], path.parent / "icons")
-    path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    all_releases = [release for page in pages for release in page]
+    icon_dir = public_output.parent / "icons"
+    public_catalog = build_catalog(base_url, all_releases, icon_dir, visibility="public",
+                                   filename=public_output.name, title="MoonFruit 懒猫软件源")
+    public_output.write_text(json.dumps(public_catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if personal_output is not None:
+        personal_catalog = build_catalog(base_url, all_releases, icon_dir, visibility="personal",
+                                         filename=personal_output.name, title="MoonFruit 个人软件源")
+        personal_output.write_text(json.dumps(personal_catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -2,11 +2,15 @@
 set -euo pipefail
 
 # On an unchanged daily check, an absent catalog entry must still trigger a repair.
-catalog="$RUNNER_TEMP/current-catalog.json"
+public_catalog="$RUNNER_TEMP/current-catalog-public.json"
+personal_catalog="$RUNNER_TEMP/current-catalog-personal.json"
 if [[ $CHECK_UPSTREAM == true ]]; then
-    url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/source/v2/index.json"
-    if ! curl -fsSL --max-time 30 "$url" > "$catalog"; then
-        echo '{}' > "$catalog"
+    base="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/source/v2"
+    if ! curl -fsSL --max-time 30 "$base/index.json" > "$public_catalog"; then
+        echo '{}' > "$public_catalog"
+    fi
+    if ! curl -fsSL --max-time 30 "$base/personal.json" > "$personal_catalog"; then
+        echo '{}' > "$personal_catalog"
     fi
 fi
 
@@ -15,9 +19,15 @@ while IFS= read -r slug; do
     if [[ $EVENT != workflow_dispatch || $CHECK_UPSTREAM == true ]]; then
         "./$slug/update.sh" -N
     fi
-    if [[ $CHECK_UPSTREAM == true ]] && git diff --quiet -- "$slug"; then
+    mapfile -t extra_inputs < <(jq -r --arg slug "$slug" '.lpk[$slug].inputs[]?' .github/release-targets.json)
+    if [[ $CHECK_UPSTREAM == true ]] && git diff --quiet -- "$slug" "${extra_inputs[@]}"; then
         version=$(yq -er '.version' "$slug/package.yml")
         package=$(jq -er --arg slug "$slug" '.lpk[$slug].package' .github/release-targets.json)
+        visibility=$(jq -r --arg slug "$slug" '.lpk[$slug].visibility // "public"' .github/release-targets.json)
+        catalog=$public_catalog
+        if [[ $visibility == personal ]]; then
+            catalog=$personal_catalog
+        fi
         if jq -es --arg v "$version" --arg pkg "$package" \
             'any(.[].apps[]?; .packageId == $pkg and .latestVersion.version == $v)' "$catalog" >/dev/null; then
             continue

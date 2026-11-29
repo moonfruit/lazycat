@@ -2,6 +2,11 @@
 set -euo pipefail
 
 scope=("$@" .github/release-targets.json .github/workflows/{publish-lpks,verify-lpk}.yml scripts/{lpk,ci})
+for slug in "$@"; do
+    while IFS= read -r extra; do
+        scope+=("$extra")
+    done < <(jq -r --arg slug "$slug" '.lpk[$slug].inputs[]?' .github/release-targets.json)
+done
 git fetch --quiet origin main
 latest=$(git rev-parse FETCH_HEAD)
 if [[ $HAS_UPDATES != true ]]; then

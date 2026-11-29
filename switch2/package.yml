@@ -1,3 +1,5 @@
 package: com.github.moonfruit.switch2
 version: 1.0.0
 name: 主卧交换机
+description: 转发访问主卧交换机 Web 管理界面。
+author: MoonFruit

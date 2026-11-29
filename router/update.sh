@@ -1,5 +1,3 @@
 #!/usr/bin/env bash
-echo --- === Updating packages === ---
-go -C src get -u gitee.com/linakesi/remotesocks
-go -C src mod tidy
-echo
+set -euo pipefail
+exec "$(dirname "$0")/../scripts/lpk/update-netmap.sh" router "${1:-}"

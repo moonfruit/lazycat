@@ -54,8 +54,11 @@ def select(kind, event, target, before, schedule=None):
         if kind == "lpk" and previous.keys() - entries.keys():
             return list(entries)  # Rebuild the catalog after withdrawing an app.
     prefix = "docker/" if kind == "images" else ""
+    def matches_extra(path, inputs):
+        return any(path == item or (item.endswith("/") and path.startswith(item)) for item in inputs)
     return [slug for slug, config in entries.items()
-            if config != previous.get(slug) or any(path.startswith(f"{prefix}{slug}/") for path in paths)
+            if config != previous.get(slug)
+            or any(path.startswith(f"{prefix}{slug}/") or matches_extra(path, config.get("inputs", ())) for path in paths)
             or (kind == "images" and config.get("workflow") == "qemu" and ".github/workflows/build-qemu.yml" in paths)]
 
 

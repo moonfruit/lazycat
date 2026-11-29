@@ -10,7 +10,11 @@
     "vuetorrent": {"id": 8, "package": "com.github.moonfruit.vuetorrent"},
     "seq": {"id": 9, "package": "com.github.moonfruit.seq"},
     "pvz2": {"id": 10, "package": "com.github.moonfruit.pvz2"},
-    "tailscale": {"id": 11, "package": "com.github.moonfruit.tailscale"}
+    "tailscale": {"id": 11, "package": "com.github.moonfruit.tailscale"},
+    "router": {"id": 12, "package": "com.github.moonfruit.router", "visibility": "personal"},
+    "aipod": {"id": 13, "package": "com.github.moonfruit.aipod", "visibility": "personal", "inputs": ["router/src/"]},
+    "switch1": {"id": 14, "package": "com.github.moonfruit.switch1", "visibility": "personal"},
+    "switch2": {"id": 15, "package": "com.github.moonfruit.switch2", "visibility": "personal", "inputs": ["switch1/lzc-build.yml", "switch1/lzc-icon.png"]}
   },
   "images": {
     "aria2": {"versionEnv": "ARIA2_VERSION"},

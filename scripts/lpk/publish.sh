@@ -45,8 +45,10 @@ jq --arg digest "$digest" --argjson size "$size" '. + {sha256: $digest, size: $s
     <<< "$packed" > "$out/release.json"
 
 # A pre-existing tag takes precedence over --target, even when it has no Release yet.
+mapfile -t extra_inputs < <(git show "$RELEASE_SHA:.github/release-targets.json" |
+    jq -r --arg slug "$slug" '.lpk[$slug].inputs[]?')
 same_inputs() {
-    git diff --quiet "$1" "$RELEASE_SHA" -- "$slug/" ":(exclude)$slug/README.md" \
+    git diff --quiet "$1" "$RELEASE_SHA" -- "$slug/" "${extra_inputs[@]}" ":(exclude)$slug/README.md" \
         ":(exclude)$slug/update.sh" ":(exclude)$slug/Makefile" ":(exclude)$slug/LICENSE" ||
         die "$tag already refers to different package inputs. Increase the LPK version."
 }
