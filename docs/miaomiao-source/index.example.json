@@ -1,0 +1,37 @@
+{
+  "schema": "lazycat.appstore.source.v2",
+  "baseUrl": "http://127.0.0.1:8091",
+  "site": {
+    "title": "静态测试源",
+    "sourceUrl": "http://127.0.0.1:8091/source/v2/index.json"
+  },
+  "categories": [],
+  "apps": [
+    {
+      "id": 1,
+      "slug": "httpbin",
+      "packageId": "com.github.moonfruit.httpbin",
+      "name": "HttpBin",
+      "summary": "HTTP test service",
+      "latestVersion": {
+        "version": "0.9.2",
+        "sourceType": "LOCAL",
+        "downloadUrl": "http://127.0.0.1:8091/packages/httpbin-0.9.2.lpk",
+        "sha256": "5915d4c82ec939785a6bc8735e944bf20b2061222424f08c6d5d7506617d4c43",
+        "size": 9107
+      },
+      "versions": [
+        {
+          "version": "0.9.2",
+          "sourceType": "LOCAL",
+          "downloadUrl": "http://127.0.0.1:8091/packages/httpbin-0.9.2.lpk",
+          "sha256": "5915d4c82ec939785a6bc8735e944bf20b2061222424f08c6d5d7506617d4c43",
+          "size": 9107
+        }
+      ],
+      "createdAt": "2026-11-27T10:04:26Z",
+      "updatedAt": "2026-11-27T10:04:26Z",
+      "commentsEnabled": false
+    }
+  ]
+}
