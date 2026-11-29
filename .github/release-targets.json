@@ -9,7 +9,8 @@
     "bambu-studio": {"id": 7, "package": "com.github.moonfruit.bambustudio"},
     "vuetorrent": {"id": 8, "package": "com.github.moonfruit.vuetorrent"},
     "seq": {"id": 9, "package": "com.github.moonfruit.seq"},
-    "pvz2": {"id": 10, "package": "com.github.moonfruit.pvz2"}
+    "pvz2": {"id": 10, "package": "com.github.moonfruit.pvz2"},
+    "tailscale": {"id": 11, "package": "com.github.moonfruit.tailscale"}
   },
   "images": {
     "aria2": {"versionEnv": "ARIA2_VERSION"},
