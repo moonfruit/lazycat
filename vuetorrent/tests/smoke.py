@@ -229,8 +229,8 @@ archive = work / "ui.zip"
 urlretrieve(f"https://github.com/VueTorrent/VueTorrent/releases/download/{tag}/vuetorrent.zip", archive)
 with zipfile.ZipFile(archive) as z:
     z.extractall(work / "ui")
-for image in (qbit_image, vue_image):
-    run("docker", "pull", "--platform", platform, image, stdout=subprocess.DEVNULL)
+docker_pull = Path(__file__).resolve().parents[2] / "scripts" / "lpk" / "docker-pull.sh"
+run("bash", str(docker_pull), platform, qbit_image, vue_image, stdout=subprocess.DEVNULL)
 try:
     compose("up", "-d", "simhost")
     check()

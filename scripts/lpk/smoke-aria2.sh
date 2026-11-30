@@ -33,6 +33,7 @@ mkdir "$work/fixture"
 printf '203.0.113.19\n' > "$work/fixture/ip"
 printf 'udp://tracker.example:80/announce\n' > "$work/fixture/trackers"
 printf 'AriaNg download smoke test\n' > "$work/fixture/download.txt"
+"$(dirname "$0")/docker-pull.sh" "$platform" busybox:1.37.0 "$aria2" "$crond"
 containers+=("$(docker run -d --platform "$platform" --network "$network" --network-alias fixture \
     -v "$work/fixture:/fixture:ro" busybox:1.37.0 httpd -f -p 8080 -h /fixture)")
 containers+=("$(docker run -d --platform "$platform" --network "$network" --network-alias aria2 \

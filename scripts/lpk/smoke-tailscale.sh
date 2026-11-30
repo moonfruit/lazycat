@@ -61,7 +61,8 @@ else
     extra_args=(-e TS_TAILSCALED_EXTRA_ARGS=--tun=userspace-networking)
 fi
 
-tailscaled=$(docker run -d --pull=always --platform "$platform" \
+"$(dirname "$0")/docker-pull.sh" "$platform" "$image"
+tailscaled=$(docker run -d --platform "$platform" \
     "${tun_args[@]}" "${extra_args[@]}" \
     -e TS_DEBUG_FIREWALL_MODE=nftables \
     -v "$work/content:/lzcapp/pkg/content:ro" \

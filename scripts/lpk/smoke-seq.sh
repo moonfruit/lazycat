@@ -90,6 +90,8 @@ client() {
     docker run --rm --platform "$platform" --network "$network" -v "$PWD/seq/tests:/checks:ro" \
         -v "$work/state:/state" python:3.13-alpine python /checks/session.py "$@"
 }
+"$(dirname "$0")/docker-pull.sh" "$platform" \
+    ghcr.io/dexidp/dex:v2.46.1 datalust/seq:2026.1.17114 "$seq_image" "$gelf_image" python:3.13-alpine
 first_secret=$(openssl rand -hex 24)
 start_dex "$first_secret"
 start_seq datalust/seq:2026.1.17114 "$first_secret"

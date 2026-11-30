@@ -46,7 +46,8 @@ with tarfile.open(sys.argv[1]) as outer:
 PY
 
 printf 'Caddy download smoke test\n' > "$work/public/sample.txt"
-container=$(docker run -d --pull=always --platform "$platform" -p 127.0.0.1::80 \
+"$(dirname "$0")/docker-pull.sh" "$platform" "$image"
+container=$(docker run -d --platform "$platform" -p 127.0.0.1::80 \
     -v "$work/pkg:/pkg:ro" -v "$work/public:/srv:ro" --tmpfs /etc/caddy \
     --entrypoint sh "$image" -ec '/pkg/init.sh && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile')
 address=$(docker port "$container" 80/tcp)

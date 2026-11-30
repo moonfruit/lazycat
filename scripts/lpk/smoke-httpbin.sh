@@ -13,7 +13,8 @@ backend=$(yq -er '.application.upstreams[] | select(.location == "/" and .use_ba
 command=$(yq -er '.services.httpbin.command' "$manifest")
 read -r -a args <<< "$command"
 
-container=$(docker run -d --pull=always --platform "$platform" -p 127.0.0.1::8080 "$image" "${args[@]}")
+"$(dirname "$0")/docker-pull.sh" "$platform" "$image"
+container=$(docker run -d --platform "$platform" -p 127.0.0.1::8080 "$image" "${args[@]}")
 trap 'docker logs "$container"; docker rm -f "$container" >/dev/null' EXIT
 address=$(docker port "$container" 8080/tcp)
 host="$(yq -er '.application.subdomain' "$manifest").box.test"

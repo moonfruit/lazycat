@@ -18,7 +18,8 @@ placeholder="\${LAZYCAT_BOX_DOMAIN}"
 [[ $setting == *"$placeholder"* ]]
 setting=${setting//"$placeholder"/$box_domain}
 [[ $setting == "ALLOWED_DOMAINS=$host" ]]
-container=$(docker run -d --pull=always --platform "$platform" -p 127.0.0.1::18966 -e "$setting" "$image")
+"$(dirname "$0")/docker-pull.sh" "$platform" "$image"
+container=$(docker run -d --platform "$platform" -p 127.0.0.1::18966 -e "$setting" "$image")
 trap 'docker logs --tail 40 "$container"; docker rm -f "$container" >/dev/null' EXIT
 address=$(docker port "$container" 18966/tcp)
 request=(curl --noproxy '*' -fsS --max-time 5 --retry 30 --retry-all-errors --retry-delay 1 -H "Host: $host")

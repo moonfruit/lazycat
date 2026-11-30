@@ -19,7 +19,7 @@ tar -xOf "$lpk" content.tar | tar -xOf - favicon.ico | cmp "$favicon" -
 
 command=$(yq -er '.services.hivision_api.command' "$manifest")
 read -r -a args <<< "$command"
-docker pull --platform "$platform" "$web_image"
+"$(dirname "$0")/docker-pull.sh" "$platform" "$web_image"
 web=$(docker run -d --platform "$platform" -p 127.0.0.1::7860 "$web_image")
 api=
 cleanup() {

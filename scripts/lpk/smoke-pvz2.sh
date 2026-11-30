@@ -12,7 +12,8 @@ backend=$(yq -er '.application.upstreams[] | select(.location == "/") | .backend
 [[ $backend == 'http://pvz2/' ]]
 yq -e '.application.public_path | contains(["/"])' "$manifest" >/dev/null
 
-container=$(docker run -d --pull=always --platform "$platform" -p 127.0.0.1::80 "$image")
+"$(dirname "$0")/docker-pull.sh" "$platform" "$image"
+container=$(docker run -d --platform "$platform" -p 127.0.0.1::80 "$image")
 trap 'docker logs --tail 40 "$container"; docker rm -f "$container" >/dev/null' EXIT
 address=$(docker port "$container" 80/tcp)
 request=(curl --noproxy '*' -fsS --max-time 5 --retry 15 --retry-all-errors --retry-delay 1)

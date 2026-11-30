@@ -41,6 +41,7 @@ with tarfile.open(sys.argv[1]) as outer:
         out.chmod(0o755)
 PY
 
+"$(dirname "$0")/docker-pull.sh" "$platform" python:3.12-alpine
 docker run --rm --platform "$platform" -v "$work:/pkg:ro" python:3.12-alpine python3 - <<'PY'
 import socket
 import struct

@@ -31,7 +31,7 @@ cleanup() {
 }
 trap cleanup EXIT
 yq -r '.services.studio.environment[]' "$manifest" > "$work/env"
-docker pull --platform "$platform" "$image"
+"$(dirname "$0")/docker-pull.sh" "$platform" "$image"
 start_studio() {
     container=$(docker run -d --platform "$platform" --shm-size "$shm" --env-file "$work/env" \
         -p 127.0.0.1::3001 -v "$volume:/config" "$image")

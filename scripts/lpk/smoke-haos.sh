@@ -61,7 +61,8 @@ unzip -p "$content/hass-oidc-auth.zip" manifest.json |
 image=$(yq -er .services.qemu.image "$manifest")
 [[ $image =~ ^ghcr\.io/moonfruit/qemu:([0-9]+\.[0-9]+\.[0-9]+)-r[1-9][0-9]*$ ]]
 qemu_version=${BASH_REMATCH[1]}
-docker run --rm -i --pull=always --platform "$platform" --network none \
+"$(dirname "$0")/docker-pull.sh" "$platform" "$image"
+docker run --rm -i --platform "$platform" --network none \
     -v "$content:/lzcapp/pkg/content:ro" "$image" bash -seuo pipefail -- "$qemu_version" <<'BASH'
 vm=/lzcapp/pkg/content/haos-vm
 "$vm" vm --help >/dev/null

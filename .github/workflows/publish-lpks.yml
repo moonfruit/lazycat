@@ -77,6 +77,9 @@ jobs:
       matrix:
         app: ${{ fromJSON(needs.prepare.outputs.targets) }}
     uses: ./.github/workflows/verify-lpk.yml
+    permissions:
+      contents: read
+      packages: read
     with:
       app: ${{ matrix.app }}
       revision: ${{ needs.prepare.outputs.revision }}
