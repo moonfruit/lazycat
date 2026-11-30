@@ -30,7 +30,7 @@ defaults:
 jobs:
   prepare:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       targets: ${{ steps.plan.outputs.targets }}
       revision: ${{ steps.plan.outputs.revision }}
@@ -84,7 +84,7 @@ jobs:
 
   release:
     needs: [prepare, build]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
@@ -118,7 +118,7 @@ jobs:
 
   index:
     needs: release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: read
@@ -142,7 +142,7 @@ jobs:
 
   deploy:
     needs: index
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

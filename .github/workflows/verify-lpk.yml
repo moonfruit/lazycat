@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     env:
       APP: ${{ inputs.app }}
     steps:
@@ -60,7 +60,7 @@ jobs:
           go -C haos/src vet ./...
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
           package-manager-cache: false
       - run: npm install -g @lazycatcloud/lzc-cli@2.0.9
       - name: Build the release LPK and run it on linux/amd64
