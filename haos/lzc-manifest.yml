@@ -10,7 +10,7 @@ application:
 
 services:
   qemu:
-    image: ghcr.io/moonfruit/qemu:10.0.13-r1
+    image: ghcr.io/moonfruit/qemu:10.0.13-r2
     netadmin: true
     command: /lzcapp/pkg/content/haos-vm
     environment:

@@ -1,5 +1,5 @@
 package: com.github.moonfruit.tailscale
-version: 1.104.7
+version: 1.106.4
 name: Tailscale
 description: 将设备和用户接入你专属的安全虚拟专用网络（官方镜像 + OAuth 登录）。
 author: MoonFruit

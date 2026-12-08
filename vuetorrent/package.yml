@@ -1,5 +1,5 @@
 package: com.github.moonfruit.vuetorrent
-version: 5.3.1.5
+version: 5.3.1.6
 name: VueTorrent
 description: The sleekest looking WEBUI for qBittorrent made with Vuejs!
 author: MoonFruit
