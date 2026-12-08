@@ -29,9 +29,13 @@ if git diff --quiet "$tested" "$latest" -- "${scope[@]}"; then
     # A prior attempt may have pushed the versions and then failed to publish.
     git switch --quiet --detach "$latest"
 else
-    git diff --exit-code HEAD "$latest" -- "${scope[@]}"
+    # A sibling app may already have recorded exactly the same shared Go inputs.
+    git diff --name-only -z HEAD "$latest" -- "${scope[@]}" > "$tmp/changed"
+    while IFS= read -r -d '' path; do
+        git diff --exit-code "$tested" "$latest" -- ":(literal)$path"
+    done < "$tmp/changed"
     git switch --quiet --detach "$latest"
-    git apply --index "$patch"
+    git apply --3way --index "$patch"
     git -c user.name='github-actions[bot]' \
         -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
         commit -m 'chore(lpk): update tested application versions'

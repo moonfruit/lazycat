@@ -12,7 +12,7 @@ from pathlib import Path
 REGISTRY = ".github/release-targets.json"
 SHARED = {
     "lpk": (".github/workflows/publish-lpks.yml", ".github/workflows/verify-lpk.yml", "scripts/lpk/"),
-    "images": (".github/workflows/build-images.yml", "scripts/images/"),
+    "images": (".github/workflows/build-images.yml", ".github/workflows/release-image.yml", "scripts/images/"),
 }
 
 
@@ -43,7 +43,8 @@ def select(kind, event, target, before, schedule=None):
         return list(entries)
     changed = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", before, "HEAD"])
     paths = os.fsdecode(changed).split("\0")
-    shared = ("scripts/ci/select-targets.py", *SHARED[kind])
+    shared = ("scripts/ci/select-targets.py", "scripts/ci/release-issue.sh",
+              ".github/workflows/release-issue.yml", *SHARED[kind])
     if any(path == item or (item.endswith("/") and path.startswith(item)) for path in paths for item in shared):
         return list(entries)
     previous = entries

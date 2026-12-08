@@ -1,0 +1,33 @@
+name: Track a release failure
+
+on:
+  workflow_call:
+    inputs:
+      kind:
+        type: string
+        required: true
+      target:
+        type: string
+        required: true
+      failed:
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Reconcile the target's release issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KIND: ${{ inputs.kind }}
+          TARGET: ${{ inputs.target }}
+          FAILED: ${{ inputs.failed }}
+        run: bash scripts/ci/release-issue.sh

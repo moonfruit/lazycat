@@ -1,4 +1,4 @@
-name: Build and verify a registered LPK
+name: Verify and publish a registered LPK
 
 on:
   workflow_call:
@@ -6,33 +6,66 @@ on:
       app:
         required: true
         type: string
-      revision:
-        required: true
-        type: string
-      has_updates:
+      check_upstream:
         required: true
         type: boolean
+    outputs:
+      published:
+        value: ${{ jobs.release.outputs.published }}
 
 permissions:
   contents: read
-  packages: read
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      patch: ${{ steps.plan.outputs.patch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        if: inputs.app == 'router' || inputs.app == 'aipod'
+        with:
+          go-version-file: router/src/go.mod
+          cache-dependency-path: router/src/go.sum
+      - id: plan
+        env:
+          APP: ${{ inputs.app }}
+          EVENT: ${{ github.event_name }}
+          CHECK_UPSTREAM: ${{ inputs.check_upstream }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/lpk/prepare.sh
+      - uses: actions/upload-artifact@v7
+        if: steps.plan.outputs.patch == 'true'
+        with:
+          name: lpk-updates-${{ inputs.app }}
+          path: ${{ runner.temp }}/lpk-updates.patch
+          if-no-files-found: error
+          overwrite: true
+
   verify:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-latest
     env:
       APP: ${{ inputs.app }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.revision }}
           persist-credentials: false
       - uses: actions/download-artifact@v8
-        if: inputs.has_updates
+        if: needs.prepare.outputs.patch == 'true'
         with:
-          name: lpk-updates
+          name: lpk-updates-${{ inputs.app }}
           path: ${{ runner.temp }}
-      - if: inputs.has_updates
+      - if: needs.prepare.outputs.patch == 'true'
         run: git apply "$RUNNER_TEMP/lpk-updates.patch"
       - uses: actions/setup-go@v7
         if: inputs.app == 'haos'
@@ -90,3 +123,51 @@ jobs:
           path: ${{ runner.temp }}/${{ inputs.app }}.lpk
           if-no-files-found: error
           overwrite: true
+
+  release:
+    needs: [prepare, verify]
+    concurrency:
+      group: registered-release-main-writes
+      queue: max
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: lpk-package-${{ inputs.app }}
+          path: ${{ runner.temp }}/lpks
+      - uses: actions/download-artifact@v8
+        if: needs.prepare.outputs.patch == 'true'
+        with:
+          name: lpk-updates-${{ inputs.app }}
+          path: ${{ runner.temp }}
+      - name: Record tested versions and publish the verified artifacts
+        id: publish
+        env:
+          APP: ${{ inputs.app }}
+          HAS_UPDATES: ${{ needs.prepare.outputs.patch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/lpk/record.sh "$APP"
+          export RELEASE_SHA
+          RELEASE_SHA=$(git rev-parse HEAD)
+          bash scripts/lpk/publish.sh "$APP" "$RUNNER_TEMP/lpks/$APP.lpk"
+          echo 'published=true' >> "$GITHUB_OUTPUT"
+
+  report:
+    needs: [prepare, verify, release]
+    if: ${{ !cancelled() && (failure() || needs.release.result == 'success') }}
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/release-issue.yml
+    with:
+      kind: lpk
+      target: ${{ inputs.app }}
+      failed: ${{ contains(needs.*.result, 'failure') }}

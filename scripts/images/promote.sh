@@ -15,3 +15,4 @@ fi
 for tag in "${tags[@]}"; do
     docker buildx imagetools create --prefer-index=false --tag "$image:$tag" "$image@$digest"
 done
+if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo 'published=true' >> "$GITHUB_OUTPUT"; fi

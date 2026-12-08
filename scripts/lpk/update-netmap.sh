@@ -20,8 +20,11 @@ if ! [[ $current =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
 fi
 next="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
 
-# Bump once per app whenever shared Go dependencies changed since HEAD.
-if [[ $current == "$committed" ]] && ! git diff --quiet HEAD -- router/src/go.mod router/src/go.sum; then
+# A sibling release can record the shared Go files before this app publishes.
+baseline=HEAD
+tag="refs/tags/lpk-$app-v$current"
+if git show-ref --verify --quiet "$tag"; then baseline=$tag; fi
+if [[ $current == "$committed" ]] && ! git diff --quiet "$baseline" -- router/src/go.mod router/src/go.sum; then
     LPK_VERSION="$next" yq -i '.version = strenv(LPK_VERSION)' "$app/package.yml"
     echo "$app LPK $current -> $next (Go dependencies updated)"
 else

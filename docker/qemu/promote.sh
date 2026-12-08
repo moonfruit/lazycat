@@ -43,4 +43,5 @@ if (( ${#pending[@]} )); then
     scripts/images/promote.sh qemu "$digest" "${pending[@]}"
 else
     echo "All applicable tags already point to $digest."
+    if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo 'published=true' >> "$GITHUB_OUTPUT"; fi
 fi

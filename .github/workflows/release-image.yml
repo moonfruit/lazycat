@@ -1,0 +1,180 @@
+name: Publish a registered Docker image
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        type: string
+        required: true
+
+jobs:
+  prepare:
+    concurrency:
+      group: registered-release-main-writes
+      queue: max
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
+    outputs:
+      action: ${{ steps.prepare.outputs.action }}
+      digest: ${{ steps.prepare.outputs.digest }}
+      sha: ${{ steps.prepare.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Log in to GHCR to check published images
+        if: github.event_name == 'schedule'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Select images and refresh scheduled pins
+        id: prepare
+        env:
+          EVENT: ${{ github.event_name }}
+          TARGET: ${{ inputs.image }}
+        run: scripts/images/prepare.sh
+
+  qemu:
+    needs: prepare
+    if: needs.prepare.outputs.action == 'qemu'
+    uses: ./.github/workflows/build-qemu.yml
+    with:
+      sha: ${{ needs.prepare.outputs.sha }}
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+
+  build:
+    outputs:
+      published: ${{ steps.promote.outputs.published }}
+    name: Build ${{ inputs.image }}
+    needs: prepare
+    if: needs.prepare.outputs.action == 'build'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    env:
+      TARGET: ${{ inputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Read image name, version and source
+        run: |
+          version=$(scripts/images/version.sh "$TARGET")
+          source_id=$(scripts/images/source-id.sh "$TARGET")
+          {
+            echo "VERSION=$version"
+            echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$TARGET"
+            echo "SOURCE_ID=$source_id"
+          } >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate image metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: type=raw,value=${{ env.VERSION }}
+          labels: |
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.sha }}
+            io.github.moonfruit.image-source=${{ env.SOURCE_ID }}
+
+      - name: Build and upload candidate by digest
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: docker/${{ inputs.image }}
+          platforms: linux/amd64
+          pull: true
+          cache-from: type=gha,scope=${{ inputs.image }}
+          cache-to: type=gha,scope=${{ inputs.image }},mode=max
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Smoke-test candidate
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: '"docker/$TARGET/smoke.sh" "$IMAGE@$DIGEST"'
+
+      - name: Attest verified image
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: Publish version and latest
+        id: promote
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: scripts/images/promote.sh "$TARGET" "$DIGEST" "$VERSION" latest
+
+  repair:
+    outputs:
+      published: ${{ steps.promote.outputs.published }}
+    name: Restore version tag for ${{ inputs.image }}
+    needs: prepare
+    if: needs.prepare.outputs.action == 'repair'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Restore version tag from verified latest digest
+        id: promote
+        env:
+          TARGET: ${{ inputs.image }}
+          DIGEST: ${{ needs.prepare.outputs.digest }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$TARGET"
+          latest=$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$image:latest")
+          if [[ $latest != "$DIGEST" ]]; then
+            echo "The latest tag moved since selection. Deferring repair."
+            exit 0
+          fi
+          version=$(scripts/images/version.sh "$TARGET")
+          scripts/images/promote.sh "$TARGET" "$DIGEST" "$version"
+
+  report:
+    needs: [prepare, qemu, build, repair]
+    if: >-
+      ${{ !cancelled() && (failure() || needs.build.outputs.published == 'true'
+          || needs.repair.outputs.published == 'true' || needs.qemu.outputs.published == 'true'
+          || needs.prepare.outputs.action == 'current') }}
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/release-issue.yml
+    with:
+      kind: image
+      target: ${{ inputs.image }}
+      failed: ${{ contains(needs.*.result, 'failure') }}
