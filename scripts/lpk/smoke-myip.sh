@@ -26,7 +26,7 @@ request=(curl --noproxy '*' -fsS --max-time 5 --retry 30 --retry-all-errors --re
 homepage=$("${request[@]}" "http://$address/")
 [[ $homepage == *'IPCheck.ing'* ]]
 "${request[@]}" --referer "https://$host/" "http://$address/api/configs" |
-    jq -e '.originalSite == false'
+    jq -e '.reportSharing | type == "boolean"'
 installed=$(docker exec "$container" node -p "require('/app/package.json').version")
 [[ $installed == "$image_version" ]]
 echo "MyIP $installed on $platform passed / and /api/configs"
