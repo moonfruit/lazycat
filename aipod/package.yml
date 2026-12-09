@@ -1,5 +1,5 @@
 package: com.github.moonfruit.aipod
-version: 1.0.0
+version: 1.0.1
 name: 算力舱
 description: 通过 netmap 转发访问局域网算力舱服务与 Dockge。
 author: MoonFruit
