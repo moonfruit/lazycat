@@ -1,5 +1,5 @@
 package: com.github.moonfruit.router
-version: 1.0.0
+version: 1.0.1
 name: 路由器
 description: 通过 netmap 转发访问局域网路由器管理页面与端口。
 author: MoonFruit
