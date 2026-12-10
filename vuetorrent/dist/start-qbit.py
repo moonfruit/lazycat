@@ -144,13 +144,15 @@ def main():
         "WebUI": {
             "Address": "127.0.0.1", "Port": web, "ServerDomains": domain,
             "Username": "admin", "Password_PBKDF2": f'"@ByteArray({encoded})"',
-            "LocalHostAuth": "true",
             "CSRFProtection": "true", "HostHeaderValidation": "true", "SecureCookie": "true",
             "ReverseProxySupportEnabled": "false", r"HTTPS\Enabled": "false", "UseUPnP": "false",
         },
         "Preferences": {r"Connection\PortRangeMin": bt},
         "BitTorrent": {r"Session\Port": bt},
     }
+    # Require authentication on fresh installations. Existing owners control local access in WebUI settings.
+    if not CONFIG.exists():
+        settings["WebUI"]["LocalHostAuth"] = "true"
     atomic_write(CONFIG, configure(text, settings))
     atomic_write(PORTS, json.dumps(ports) + "\n")
     print(f"qBittorrent BT TCP/UDP {bt}, local WebUI 127.0.0.1:{web}", flush=True)

@@ -10,4 +10,6 @@ WebUI 的管理端口绑定微服本机的 `127.0.0.1`。已有配置按原值�
 
 从懒猫点开应用时，入口会核对登录用户与实例所有者。VueTorrent 首次查询 qBittorrent 版本时，入口在服务端为请求附上实例凭据，浏览器取得 qBittorrent 签发的会话 Cookie。这个登录流程独立于免密网段设置。路由器只需转发 BT 端口。
 
+懒猫应用也可以通过网关代表实例所有者访问 VueTorrent 的完整接口。使用官方「懒猫电影搜索」技能时，在 Hermes 调用环境设置 `VUETORRENT_PKG_ID=com.github.moonfruit.vuetorrent`，代理凭据沿用 Hermes 工作区配置。要让技能免密调用，在 VueTorrent 的「设置 → WebUI → 身份验证」启用本机免密。此选项在重启和升级后保留，打开后微服本机上能连接 WebUI 端口的其他进程也可免密访问。
+
 LPK 的前三段跟随镜像内的 qBittorrent 版本。同一 qBittorrent 版本下，前端、后端或 LinuxServer 镜像更新时，第四段修订号加一。同批更新只加一次。例如 `5.3.1 → 5.3.1.1 → 5.3.2`。后端按包中指定的 VueTorrent 标签下载前端。

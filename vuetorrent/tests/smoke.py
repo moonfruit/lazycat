@@ -80,9 +80,9 @@ def hashes(user, cookie):
 def check():
     # Start with an existing profile whose owner chose a custom whitelist.
     legacy = ("[Meta]\nMigrationVersion=12\n"
-              "[WebUI]\nAddress=*\nLocalHostAuth=false\nCSRFProtection=false\nHostHeaderValidation=false\n"
+              "[WebUI]\nAddress=*\nLocalHostAuth=true\nCSRFProtection=false\nHostHeaderValidation=false\n"
               "AuthSubnetWhitelistEnabled=true\nAuthSubnetWhitelist=198.51.100.0/24\nWebUI\\LocalHostAuth=false\n"
-              "[Preferences]\nWebUI\\Address=*\nWebUI\\LocalHostAuth=false\n"
+              "[Preferences]\nWebUI\\Address=*\nWebUI\\LocalHostAuth=true\n"
               "WebUI\\CSRFProtection=false\nWebUI\\HostHeaderValidation=false\n"
               "WebUI\\AuthSubnetWhitelistEnabled=true\nDownloads\\SavePath=/home/Downloads/\n"
               "[BitTorrent]\nSession\\QueueingSystemEnabled=true\n[LegalNotice]\nAccepted=true\n")
@@ -103,13 +103,21 @@ def check():
     assert b["bt"] == 41020 and 49152 <= a["bt"] <= 65535
     assert len({a["bt"], a["web"], b["bt"], b["web"]}) == 4
     cookies = {}
+    app_host = "app.com.github.moonfruit.vuetorrent.lzcx"
     for user in ("a", "b"):
         assert request(user, "/")[0] == 200
-        for rejected in ({"identity": ""}, {"identity": "other"}, {"source": "app:other"},
+        assert request(user, "/backend/ping", host=app_host, source="app:other")[2] == "pong"
+        for rejected in ({"identity": ""}, {"identity": "other"}, {"source": "unknown"},
+                         {"source": "app:other", "host": app_host, "identity": "other"},
+                         {"source": "app:other", "host": "app.other.lzcx"}, {"host": app_host},
                          {"host": "foreign.example.test"}, {"origin": "https://foreign.example.test"}):
             status, cookie, _ = request(user, "/api/v2/app/version", **rejected)
             assert status == 403 and not cookie
         assert request(user, "/api/v2/torrents/info")[0] == 403
+        assert request(user, "/api/v2/app/version", host=app_host, source="app:other")[0] == 403
+        status, _, body = request(user, "/api/v2/auth/login", host=app_host, source="app:other",
+                                  form={"username": "admin", "password": "invalid-fixture"})
+        assert status >= 400 and body != "Ok."
         cookies[user] = login(user)
         assert request(user, "/backend/config", cookie=cookies[user])[0] == 200
         assert request(user, "/api/v2/app/version", cookie=cookies[user], host="foreign.example.test")[0] >= 400
@@ -160,13 +168,14 @@ for i, port in enumerate(map(int, sys.argv[1:])):
     assert collision.returncode != 0 and "already in use" in collision.stdout
     # Use the same preferences API and newline format as VueTorrent's WebUI tab.
     subnets = "192.0.2.0/24\n2001:db8:1::/64"
-    custom = {"bypass_auth_subnet_whitelist_enabled": True, "bypass_auth_subnet_whitelist": subnets}
+    custom = {"bypass_local_auth": True, "bypass_auth_subnet_whitelist_enabled": True,
+              "bypass_auth_subnet_whitelist": subnets}
     status, _, _ = request("a", "/api/v2/app/setPreferences", cookie=cookies["a"], form={"json": json.dumps(custom)})
     assert status == 200
     compose("restart", "q-a")
     for _ in range(30):
         try:
-            if request("a", "/api/v2/app/version", direct=True)[0] == 403:
+            if request("a", "/api/v2/app/version", direct=True)[0] == 200:
                 break
         except subprocess.CalledProcessError:
             pass
@@ -175,11 +184,14 @@ for i, port in enumerate(map(int, sys.argv[1:])):
         raise RuntimeError("Instance a did not return after restart")
     restarted = ports("a")
     assert restarted == a, (a, restarted)
-    cookie = login("a", cookies["a"])
-    assert hashes("a", cookie) == [infohash]
-    status, _, body = request("a", "/api/v2/app/preferences", cookie=cookie)
+    delegated = {"source": "app:cloud.lazycat.totoro", "host": app_host}
+    status, _, body = request("a", "/api/v2/auth/login", form={"username": "admin", "password": "fixture"}, **delegated)
+    assert (status, body) == (200, "Ok.")
+    status, _, body = request("a", "/api/v2/torrents/info", **delegated)
+    assert status == 200 and [item["hash"] for item in json.loads(body)] == [infohash]
+    status, _, body = request("a", "/api/v2/app/preferences", **delegated)
     prefs = json.loads(body)
-    assert status == 200 and prefs["bypass_auth_subnet_whitelist_enabled"]
+    assert status == 200 and prefs["bypass_local_auth"] and prefs["bypass_auth_subnet_whitelist_enabled"]
     assert set(prefs["bypass_auth_subnet_whitelist"].splitlines()) == set(subnets.splitlines())
     assert prefs["web_ui_address"] == "127.0.0.1"
 
@@ -219,7 +231,8 @@ for user, manifest in manifests.items():
             "environment": spec["environment"], "volumes": mounts}
     services["app-"+user] = {
         "image": app["image"], "platform": platform, "entrypoint": ["/lzcapp/pkg/content/entry.cjs"],
-        "environment": [*app["environment"], f"LAZYCAT_APP_DEPLOY_UID={user}", f"LAZYCAT_APP_DOMAIN={user}.example.test"],
+        "environment": [*app["environment"], "LAZYCAT_APP_ID=com.github.moonfruit.vuetorrent",
+                        f"LAZYCAT_APP_DEPLOY_UID={user}", f"LAZYCAT_APP_DOMAIN={user}.example.test"],
         "volumes": [package_mount, f"{user}-vue-network:/lzcapp/var/vue-network"]}
 for service in services.values():
     service["stop_grace_period"] = "2s"
