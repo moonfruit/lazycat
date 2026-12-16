@@ -26,7 +26,7 @@ services:
       - /lzcapp/run/mnt/home/Downloads:/downloads
     setup_script: /pkg/init.sh
   crond:
-    image: ghcr.io/moonfruit/crond:8.23.0-r0
+    image: ghcr.io/moonfruit/crond:8.24.0-r0
     environment: *rpc_environment
     binds:
       - /lzcapp/pkg/content/crond:/etc/crontabs
