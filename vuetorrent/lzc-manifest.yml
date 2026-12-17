@@ -25,7 +25,7 @@ services:
     environment:
       - TZ=Asia/Shanghai
       - SKIP_X_FORWARD_HEADERS=true
-      - RELEASE_TYPE=v2.38.0
+      - RELEASE_TYPE=v2.39.0
       - UPDATE_VT_CRON=0 * * * *
       {{- with .U.GithubAuth }}
       - {{ printf "GITHUB_AUTH=%s" . | printf "%q" }}
