@@ -22,7 +22,7 @@ import (
 	"time"
 )
 
-const imageVersion = "18.4"
+const imageVersion = "19.0"
 const imageName = "haos_ova-" + imageVersion + ".qcow2.xz"
 
 type vmStorage struct {
@@ -34,7 +34,7 @@ var files = vmStorage{
 	state: stateDir, private: "/lzcapp/documents", legacy: "/lzcapp/document",
 	mountInfo: "/proc/self/mountinfo",
 	imageURL:  "https://github.com/home-assistant/operating-system/releases/download/" + imageVersion + "/" + imageName,
-	digest:    "756ec485b1b153099ca53e88a5eebd63a801d56b791afe5c6d63ef94a35dc02d",
+	digest:    "242ba983a8a736e2415b8a0702a9b7f68176ea1e2ee3196e1f0263ab4ce4ff97",
 }
 
 var ownerPattern = regexp.MustCompile(`^[\pL\pN_.@+-]+$`)

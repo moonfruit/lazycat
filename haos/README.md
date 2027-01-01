@@ -30,13 +30,13 @@ lzc-cli app install app.lpk
 
 ### 预先下载 HAOS 镜像
 
-手动预下载和应用自动下载共用所选用户应用文稿下的 `Images/haos_ova-18.4.qcow2.xz`。要跳过下载，在首次启动前创建 `Images/`，将官方压缩包原样放入。曾按旧版说明将文件放在文稿根目录或 `/lzcapp/cache/` 的用户，可将其移入 `Images/` 供下次初始化使用。[下载 haos_ova-18.4.qcow2.xz](https://github.com/home-assistant/operating-system/releases/download/18.4/haos_ova-18.4.qcow2.xz)
+手动预下载和应用自动下载共用所选用户应用文稿下的 `Images/haos_ova-19.0.qcow2.xz`。要跳过下载，在首次启动前创建 `Images/`，将官方压缩包原样放入。曾按旧版说明将文件放在文稿根目录或 `/lzcapp/cache/` 的用户，可将其移入 `Images/` 供下次初始化使用。[下载 haos_ova-19.0.qcow2.xz](https://github.com/home-assistant/operating-system/releases/download/19.0/haos_ova-19.0.qcow2.xz)
 
-以 `moon` 为例，LZCOS 1.6.3 的宿主文件是 `/lzcsys/data/document/moon/.apps/com.github.moonfruit.haos/Images/haos_ova-18.4.qcow2.xz`，在 LPK 内对应 `/lzcapp/documents/moon/Images/haos_ova-18.4.qcow2.xz`。已记录为旧布局的镜像位置是用户文稿下的 `HAOS/Images/`。与 `Images/` 并列的 `Backups/` 单独挂载到 HAOS，用于存放备份。
+以 `moon` 为例，LZCOS 1.6.3 的宿主文件是 `/lzcsys/data/document/moon/.apps/com.github.moonfruit.haos/Images/haos_ova-19.0.qcow2.xz`，在 LPK 内对应 `/lzcapp/documents/moon/Images/haos_ova-19.0.qcow2.xz`。已记录为旧布局的镜像位置是用户文稿下的 `HAOS/Images/`。与 `Images/` 并列的 `Backups/` 单独挂载到 HAOS，用于存放备份。
 
 1. 重新部署时，只要原系统盘 `/lzcapp/var/haos/haos.qcow2` 还在，启动器就直接使用它。
 2. 首次创建系统盘时，启动器读取 `Images/` 里的压缩包。若文件缺失，则从 GitHub 下载，校验成功后以正式文件名保存。以后用同一份文稿重新创建系统盘，可以直接复用该文件。
-3. 导入前核对固定 SHA-256 `756ec485b1b153099ca53e88a5eebd63a801d56b791afe5c6d63ef94a35dc02d`，解压后检查 QCOW2。文稿里已有的文件若校验失败，启动器保留原文件并记录路径，换上正确文件即可重试。
+3. 导入前核对固定 SHA-256 `242ba983a8a736e2415b8a0702a9b7f68176ea1e2ee3196e1f0263ab4ce4ff97`，解压后检查 QCOW2。文稿里已有的文件若校验失败，启动器保留原文件并记录路径，换上正确文件即可重试。
 
 首次开机后，HAOS 自行获取 Supervisor 更新和 Home Assistant Core 镜像，这部分仍需要网络。
 
